@@ -43,22 +43,16 @@ export default async function handler(req) {
     }
 
     // Parse request body for POST requests
-    let body = null;
+    let body = {};
     if (req.method === 'POST') {
       const text = await req.text();
-      try {
-        body = JSON.parse(text);
-      } catch (e) {
-        return new Response(JSON.stringify({
-          success: false,
-          message: 'Invalid JSON in request body'
-        }), {
-          status: 400,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-          },
-        });
+      if (text) {
+        try {
+          body = JSON.parse(text);
+        } catch (e) {
+          // If body is not JSON, treat as empty object
+          body = {};
+        }
       }
     }
 
@@ -69,13 +63,45 @@ export default async function handler(req) {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: body ? JSON.stringify(body) : null,
+      body: JSON.stringify(body),
     });
 
-    const data = await gasResponse.text();
+    const responseText = await gasResponse.text();
     
-    // Return response with CORS headers
-    return new Response(data, {
+    // Check if response is HTML (error page)
+    if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
+      console.error('GAS returned HTML instead of JSON:', responseText.substring(0, 200));
+      return new Response(JSON.stringify({
+        success: false,
+        message: 'Google Apps Script authorization error. Please ensure the script is deployed with "Anyone" access and the latest version is published.'
+      }), {
+        status: 500,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+    
+    // Validate JSON response
+    try {
+      JSON.parse(responseText);
+    } catch (e) {
+      console.error('Invalid JSON from GAS:', responseText);
+      return new Response(JSON.stringify({
+        success: false,
+        message: 'Invalid response from backend. Response: ' + responseText.substring(0, 100)
+      }), {
+        status: 500,
+        headers: {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+    
+    // Return valid JSON response with CORS headers
+    return new Response(responseText, {
       status: gasResponse.status,
       headers: {
         'Content-Type': 'application/json',
