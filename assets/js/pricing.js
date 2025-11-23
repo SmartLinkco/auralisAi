@@ -230,17 +230,19 @@ async function processPremiumPayment() {
         }
       ]
     },
-    callback: async function(response) {
+    callback: function(response) {
       // Payment successful
       toast.success('Payment successful! Setting up your premium account...');
       
-      try {
-        // Verify payment on backend
-        const verifyResponse = await API.verifyPayment(response.reference);
+      // Handle async operations
+      (async () => {
+        try {
+          // Verify payment on backend
+          const verifyResponse = await API.verifyPayment(response.reference);
         
-        if (verifyResponse.success) {
-          // Create premium account
-          const subscribeResponse = await API.subscribe(email, phone, 'premium');
+          if (verifyResponse.success) {
+            // Create premium account
+            const subscribeResponse = await API.subscribe(email, phone, 'premium');
           
           if (subscribeResponse.success) {
             // Store user data
@@ -265,10 +267,11 @@ async function processPremiumPayment() {
         } else {
           toast.error('Payment verification failed. Contact support with reference: ' + response.reference);
         }
-      } catch (error) {
-        console.error('Payment verification error:', error);
-        toast.error('Unable to verify payment. Contact support with reference: ' + response.reference);
-      }
+        } catch (error) {
+          console.error('Payment verification error:', error);
+          toast.error('Unable to verify payment. Contact support with reference: ' + response.reference);
+        }
+      })();
     },
     onClose: function() {
       toast.warning('Payment cancelled');

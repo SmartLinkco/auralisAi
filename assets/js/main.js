@@ -5,8 +5,8 @@
 
 // Configuration
 const CONFIG = {
-  apiUrl: 'YOUR_GOOGLE_APPS_SCRIPT_URL', // Replace with your GAS Web App URL
-  paystackPublicKey: 'YOUR_PAYSTACK_PUBLIC_KEY', // Replace with Paystack public key
+  apiUrl: 'https://script.google.com/macros/s/AKfycbxjL1TAlsCMiRQHJD17A8rIZxTiiuACUaGP6N3ehs6DT5d8xa4i-1XJ1W3Ta9YvHfhNXQ/exec', // Replace with your GAS Web App URL after deployment
+  paystackPublicKey: 'pk_test_1e1a90a12cbd41ded7cf2ed2d87a8676e4b38995',
   premiumPriceGHS: 120,
   premiumPriceUSD: 20
 };
