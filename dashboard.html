@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Auralis AI Dashboard - View your trading signals and manage your subscription">
+  <title>Dashboard - Auralis AI</title>
+  
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body>
+  
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="container navbar-container">
+      <a href="index.html" class="navbar-brand">
+        <svg class="navbar-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="20" cy="20" r="18" fill="url(#logo-gradient)" opacity="0.2"/>
+          <path d="M20 8L28 16L24 20L32 28L20 32L8 28L16 20L12 16L20 8Z" fill="url(#logo-gradient)"/>
+          <defs>
+            <linearGradient id="logo-gradient" x1="8" y1="8" x2="32" y2="32">
+              <stop offset="0%" stop-color="#FFB800"/>
+              <stop offset="100%" stop-color="#FFD447"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>AURALIS AI</span>
+      </a>
+      
+      <ul class="navbar-menu" id="navbarMenu">
+        <li><a href="dashboard.html" class="navbar-link active">Dashboard</a></li>
+        <li><a href="#" class="navbar-link" id="userPlanBadge">Loading...</a></li>
+        <li><a href="#" class="navbar-link" onclick="Auth.logout(); return false;">Logout</a></li>
+      </ul>
+      
+      <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Dashboard Content -->
+  <main class="section">
+    <div class="container">
+      
+      <!-- Welcome Header -->
+      <div style="margin-bottom: var(--space-8);">
+        <h1 id="welcomeMessage">Welcome Back!</h1>
+        <p style="font-size: var(--text-lg); color: var(--text-secondary);">
+          Track your signals and manage your subscription
+        </p>
+      </div>
+
+      <!-- Stats Overview -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-12);">
+        
+        <!-- Total Signals -->
+        <div class="stats-card">
+          <div class="stats-icon">📊</div>
+          <div class="stats-value" id="totalSignals">0</div>
+          <div class="stats-label">Total Signals Received</div>
+        </div>
+        
+        <!-- Win Rate -->
+        <div class="stats-card">
+          <div class="stats-icon">🎯</div>
+          <div class="stats-value" id="winRate">0%</div>
+          <div class="stats-label">Average Confidence</div>
+        </div>
+        
+        <!-- Current Plan -->
+        <div class="stats-card">
+          <div class="stats-icon">⭐</div>
+          <div class="stats-value" id="currentPlan">Free</div>
+          <div class="stats-label">Current Plan</div>
+        </div>
+        
+        <!-- Days Active -->
+        <div class="stats-card">
+          <div class="stats-icon">📅</div>
+          <div class="stats-value" id="daysActive">0</div>
+          <div class="stats-label">Days Active</div>
+        </div>
+        
+      </div>
+
+      <!-- Upgrade CTA (for free users) -->
+      <div id="upgradeBanner" class="card" style="display: none; background: linear-gradient(135deg, rgba(255, 184, 0, 0.1) 0%, rgba(0, 217, 255, 0.1) 100%); border: 2px solid var(--color-gold); margin-bottom: var(--space-8);">
+        <div class="flex items-center justify-between gap-4" style="flex-wrap: wrap;">
+          <div>
+            <h3 style="margin-bottom: var(--space-2);">🚀 Upgrade to Premium</h3>
+            <p style="margin: 0; color: var(--text-secondary);">
+              Get 3+ signals daily with SMS alerts for just GHS 120/month
+            </p>
+          </div>
+          <button class="btn btn-primary" onclick="upgradeToPremium()">
+            Upgrade Now
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div style="margin-bottom: var(--space-6);">
+        <div style="display: flex; gap: var(--space-4); border-bottom: 2px solid var(--border-subtle); overflow-x: auto;">
+          <button class="tab-button active" data-tab="signals" onclick="switchTab('signals')">
+            Live Signals
+          </button>
+          <button class="tab-button" data-tab="history" onclick="switchTab('history')">
+            History
+          </button>
+          <button class="tab-button" data-tab="settings" onclick="switchTab('settings')">
+            Settings
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Content -->
+      
+      <!-- Signals Tab -->
+      <div id="signalsTab" class="tab-content">
+        <div style="margin-bottom: var(--space-6);">
+          <h2>Recent Signals</h2>
+          <p style="color: var(--text-secondary);">
+            Your latest AI-powered trading signals
+          </p>
+        </div>
+        
+        <!-- Loading State -->
+        <div id="signalsLoading" class="text-center" style="padding: var(--space-12);">
+          <div class="spinner" style="margin: 0 auto var(--space-4) auto;"></div>
+          <p style="color: var(--text-muted);">Loading signals...</p>
+        </div>
+        
+        <!-- Signals Container -->
+        <div id="signalsContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-6); display: none;">
+          <!-- Signals will be inserted here dynamically -->
+        </div>
+        
+        <!-- Empty State -->
+        <div id="signalsEmpty" style="text-align: center; padding: var(--space-12); display: none;">
+          <div style="font-size: 4rem; margin-bottom: var(--space-4);">📊</div>
+          <h3>No Signals Yet</h3>
+          <p style="color: var(--text-secondary); max-width: 500px; margin: var(--space-4) auto;">
+            You haven't received any signals yet. Signals are generated daily and will appear here once available.
+          </p>
+        </div>
+      </div>
+
+      <!-- History Tab -->
+      <div id="historyTab" class="tab-content" style="display: none;">
+        <div style="margin-bottom: var(--space-6);">
+          <h2>Signal History</h2>
+          <p style="color: var(--text-secondary);">
+            View all your past signals and their outcomes
+          </p>
+        </div>
+        
+        <div id="historyContainer">
+          <p style="color: var(--text-muted); text-align: center; padding: var(--space-8);">
+            History data will be available here
+          </p>
+        </div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div id="settingsTab" class="tab-content" style="display: none;">
+        <div style="max-width: 800px;">
+          
+          <!-- Account Information -->
+          <div class="card" style="margin-bottom: var(--space-6);">
+            <h3 style="margin-bottom: var(--space-4);">Account Information</h3>
+            
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" class="form-input" id="settingsEmail" readonly>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">Name</label>
+              <input type="text" class="form-input" id="settingsName" readonly>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input type="tel" class="form-input" id="settingsPhone" readonly>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">Plan</label>
+              <div style="display: flex; align-items: center; gap: var(--space-3);">
+                <span id="settingsPlan" class="badge badge-premium" style="font-size: var(--text-base); padding: var(--space-2) var(--space-4);">Free</span>
+                <button id="upgradeButton" class="btn btn-sm btn-primary" onclick="upgradeToPremium()" style="display: none;">
+                  Upgrade to Premium
+                </button>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label class="form-label">Member Since</label>
+              <input type="text" class="form-input" id="settingsMemberSince" readonly>
+            </div>
+          </div>
+
+          <!-- Notification Preferences -->
+          <div class="card" style="margin-bottom: var(--space-6);">
+            <h3 style="margin-bottom: var(--space-4);">Notification Preferences</h3>
+            
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle);">
+              <div>
+                <div style="font-weight: var(--font-semibold); margin-bottom: var(--space-1);">Email Notifications</div>
+                <div style="font-size: var(--text-sm); color: var(--text-muted);">Receive signals via email</div>
+              </div>
+              <label style="position: relative; display: inline-block; width: 56px; height: 28px;">
+                <input type="checkbox" id="emailNotif" checked disabled style="opacity: 0; width: 0; height: 0;">
+                <span style="position: absolute; cursor: pointer; inset: 0; background: var(--color-success); border-radius: var(--radius-full); transition: var(--transition-base);"></span>
+                <span style="position: absolute; cursor: pointer; right: 4px; bottom: 4px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: var(--transition-base);"></span>
+              </label>
+            </div>
+            
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0;">
+              <div>
+                <div style="font-weight: var(--font-semibold); margin-bottom: var(--space-1);">
+                  SMS Notifications
+                  <span class="badge badge-premium" style="margin-left: var(--space-2); font-size: var(--text-xs);">PREMIUM</span>
+                </div>
+                <div style="font-size: var(--text-sm); color: var(--text-muted);">Receive signals via SMS</div>
+              </div>
+              <label style="position: relative; display: inline-block; width: 56px; height: 28px;">
+                <input type="checkbox" id="smsNotif" disabled style="opacity: 0; width: 0; height: 0;">
+                <span style="position: absolute; cursor: not-allowed; inset: 0; background: var(--bg-elevated); border-radius: var(--radius-full); opacity: 0.5;"></span>
+                <span style="position: absolute; cursor: not-allowed; left: 4px; bottom: 4px; width: 20px; height: 20px; background: var(--text-muted); border-radius: 50%;"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Danger Zone -->
+          <div class="card" style="border-color: var(--color-error);">
+            <h3 style="margin-bottom: var(--space-4); color: var(--color-error);">Danger Zone</h3>
+            
+            <div id="cancelSubSection" style="display: none;">
+              <p style="color: var(--text-secondary); margin-bottom: var(--space-4);">
+                Cancel your premium subscription. You'll continue to have access until the end of your billing period.
+              </p>
+              <button class="btn btn-outline" style="border-color: var(--color-error); color: var(--color-error);" onclick="cancelSubscription()">
+                Cancel Subscription
+              </button>
+            </div>
+            
+            <div id="deleteAccountSection">
+              <p style="color: var(--text-secondary); margin-bottom: var(--space-4);">
+                Permanently delete your account and all associated data. This action cannot be undone.
+              </p>
+              <button class="btn btn-outline" style="border-color: var(--color-error); color: var(--color-error);" onclick="deleteAccount()">
+                Delete Account
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer style="background: var(--bg-secondary); padding: var(--space-8) 0; border-top: 1px solid var(--border-subtle); margin-top: var(--space-16);">
+    <div class="container text-center">
+      <p style="font-size: var(--text-sm); color: var(--text-muted); margin: 0;">
+        © 2025 Auralis AI. All rights reserved. Built with 💛 in Ghana.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/dashboard.js"></script>
+  
+  <style>
+    .tab-button {
+      padding: var(--space-3) var(--space-4);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-heading);
+      font-size: var(--text-base);
+      font-weight: var(--font-semibold);
+      cursor: pointer;
+      transition: all var(--transition-base);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+    }
+    
+    .tab-button:hover {
+      color: var(--text-primary);
+    }
+    
+    .tab-button.active {
+      color: var(--color-gold);
+      border-bottom-color: var(--color-gold);
+    }
+  </style>
+  
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Auralis AI Pricing - Choose your plan. Free demo signals or Premium access with 3+ daily signals.">
+  <title>Pricing - Auralis AI</title>
+  
+  <link rel="icon" type="image/svg+xml" href="assets/images/favicon.svg">
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+</head>
+<body>
+  
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="container navbar-container">
+      <a href="index.html" class="navbar-brand">
+        <svg class="navbar-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="20" cy="20" r="18" fill="url(#logo-gradient)" opacity="0.2"/>
+          <path d="M20 8L28 16L24 20L32 28L20 32L8 28L16 20L12 16L20 8Z" fill="url(#logo-gradient)"/>
+          <defs>
+            <linearGradient id="logo-gradient" x1="8" y1="8" x2="32" y2="32">
+              <stop offset="0%" stop-color="#FFB800"/>
+              <stop offset="100%" stop-color="#FFD447"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>AURALIS AI</span>
+      </a>
+      
+      <ul class="navbar-menu" id="navbarMenu">
+        <li><a href="index.html" class="navbar-link">Home</a></li>
+        <li><a href="index.html#features" class="navbar-link">Features</a></li>
+        <li><a href="pricing.html" class="navbar-link active">Pricing</a></li>
+        <li><a href="enterprise.html" class="navbar-link">Enterprise</a></li>
+        <li><a href="dashboard.html" class="btn btn-primary btn-sm">Dashboard</a></li>
+      </ul>
+      
+      <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="section-lg" style="padding-top: 6rem;">
+    <div class="container text-center">
+      <h1 style="margin-bottom: var(--space-4);">
+        Choose Your Plan
+      </h1>
+      <p style="font-size: var(--text-xl); color: var(--text-secondary); max-width: 600px; margin: 0 auto var(--space-8) auto;">
+        Start free with demo signals, or unlock premium access for real-time alerts delivered 3+ times daily
+      </p>
+      
+      <!-- Billing Toggle -->
+      <div class="flex items-center justify-center gap-3" style="margin-bottom: var(--space-12);">
+        <span style="color: var(--text-muted); font-size: var(--text-sm);">Monthly</span>
+        <label style="position: relative; display: inline-block; width: 56px; height: 28px;">
+          <input type="checkbox" id="billingToggle" style="opacity: 0; width: 0; height: 0;">
+          <span style="position: absolute; cursor: pointer; inset: 0; background: var(--bg-elevated); border-radius: var(--radius-full); transition: var(--transition-base);"></span>
+          <span style="position: absolute; cursor: pointer; left: 4px; bottom: 4px; width: 20px; height: 20px; background: var(--color-gold); border-radius: 50%; transition: var(--transition-base);"></span>
+        </label>
+        <span style="color: var(--text-secondary); font-size: var(--text-sm);">
+          Annual 
+          <span class="badge" style="background: rgba(0, 255, 136, 0.15); color: var(--color-signal-profit); margin-left: var(--space-2);">Save 20%</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing Cards -->
+  <section class="section">
+    <div class="container">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-8); max-width: 1200px; margin: 0 auto;">
+        
+        <!-- Free Plan -->
+        <div class="pricing-card">
+          <div class="pricing-plan-name">Free Demo</div>
+          
+          <div class="pricing-price">
+            <span class="pricing-currency">GHS</span>
+            <span class="pricing-amount">0</span>
+            <span class="pricing-period">/month</span>
+          </div>
+          
+          <p class="pricing-description">
+            Perfect for trying out our AI signals before committing
+          </p>
+          
+          <ul class="pricing-features">
+            <li class="pricing-feature">1 signal per day</li>
+            <li class="pricing-feature">Email delivery</li>
+            <li class="pricing-feature">Basic market insights</li>
+            <li class="pricing-feature">Dashboard access</li>
+            <li class="pricing-feature">Historical performance view</li>
+            <li class="pricing-feature disabled">SMS notifications</li>
+            <li class="pricing-feature disabled">Priority support</li>
+            <li class="pricing-feature disabled">API access</li>
+          </ul>
+          
+          <button class="btn btn-outline" onclick="handleFreePlan()">
+            Get Started Free
+          </button>
+        </div>
+        
+        <!-- Premium Plan -->
+        <div class="pricing-card featured">
+          <div class="pricing-plan-name">Premium</div>
+          
+          <div class="pricing-price">
+            <span class="pricing-currency">GHS</span>
+            <span class="pricing-amount" id="premiumPrice">120</span>
+            <span class="pricing-period">/month</span>
+          </div>
+          
+          <p class="pricing-description">
+            Full access to real-time AI signals for serious traders
+          </p>
+          
+          <ul class="pricing-features">
+            <li class="pricing-feature">3+ signals per day</li>
+            <li class="pricing-feature">Email + SMS delivery</li>
+            <li class="pricing-feature">Advanced AI insights</li>
+            <li class="pricing-feature">Real-time notifications</li>
+            <li class="pricing-feature">Full dashboard analytics</li>
+            <li class="pricing-feature">Confidence scores</li>
+            <li class="pricing-feature">Priority support</li>
+            <li class="pricing-feature">Trade history tracking</li>
+          </ul>
+          
+          <button class="btn btn-primary" onclick="handlePremiumPlan()">
+            Subscribe Now
+          </button>
+          
+          <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-4); text-align: center;">
+            Secure payment via Paystack • Cancel anytime
+          </p>
+        </div>
+        
+        <!-- Enterprise Plan -->
+        <div class="pricing-card">
+          <div class="pricing-plan-name">Enterprise</div>
+          
+          <div class="pricing-price">
+            <span class="pricing-amount" style="font-size: var(--text-4xl);">Custom</span>
+          </div>
+          
+          <p class="pricing-description">
+            For brokers, prop firms, and trading education platforms
+          </p>
+          
+          <ul class="pricing-features">
+            <li class="pricing-feature">Unlimited signals</li>
+            <li class="pricing-feature">White-label solution</li>
+            <li class="pricing-feature">Custom AI training</li>
+            <li class="pricing-feature">API integration</li>
+            <li class="pricing-feature">Dedicated account manager</li>
+            <li class="pricing-feature">Custom branding</li>
+            <li class="pricing-feature">Priority support (24/7)</li>
+            <li class="pricing-feature">SLA guarantees</li>
+          </ul>
+          
+          <a href="enterprise.html" class="btn btn-secondary">
+            Contact Sales
+          </a>
+        </div>
+        
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Comparison -->
+  <section class="section-lg" style="background: var(--bg-secondary);">
+    <div class="container">
+      <h2 class="text-center" style="margin-bottom: var(--space-12);">Feature Comparison</h2>
+      
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; min-width: 600px; border-collapse: separate; border-spacing: 0;">
+          <thead>
+            <tr style="background: var(--bg-elevated);">
+              <th style="padding: var(--space-4); text-align: left; border-radius: var(--radius-lg) 0 0 0;">Feature</th>
+              <th style="padding: var(--space-4); text-align: center;">Free</th>
+              <th style="padding: var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.1);">Premium</th>
+              <th style="padding: var(--space-4); text-align: center; border-radius: 0 var(--radius-lg) 0 0;">Enterprise</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">Daily Signals</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; font-weight: var(--font-semibold);">1</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; font-weight: var(--font-semibold); background: rgba(255, 184, 0, 0.05);">3+</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; font-weight: var(--font-semibold);">Unlimited</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">Email Notifications</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">✓</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.05);">✓</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">✓</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">SMS Notifications</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; color: var(--text-muted);">—</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.05);">✓</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">✓</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">AI Market Insights</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">Basic</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.05);">Advanced</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">Custom</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">Confidence Scores</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">✓</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.05);">✓</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">✓</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">API Access</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; color: var(--text-muted);">—</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.05); color: var(--text-muted);">—</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">✓</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border-subtle);">
+              <td style="padding: var(--space-3) var(--space-4); color: var(--text-secondary);">Support</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">Community</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center; background: rgba(255, 184, 0, 0.05);">Priority</td>
+              <td style="padding: var(--space-3) var(--space-4); text-align: center;">Dedicated 24/7</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section-lg">
+    <div class="container">
+      <h2 class="text-center" style="margin-bottom: var(--space-12);">Frequently Asked Questions</h2>
+      
+      <div style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-4);">
+        
+        <div class="card">
+          <h4 style="margin-bottom: var(--space-2);">How do I pay in Ghana Cedis (GHS)?</h4>
+          <p style="margin: 0; color: var(--text-secondary);">
+            We use Paystack as our payment gateway, which supports mobile money (MTN, Vodafone, AirtelTigo), 
+            bank cards, and bank transfers in GHS. Payment is secure and processed instantly.
+          </p>
+        </div>
+        
+        <div class="card">
+          <h4 style="margin-bottom: var(--space-2);">Can I cancel my subscription anytime?</h4>
+          <p style="margin: 0; color: var(--text-secondary);">
+            Yes! You can cancel your Premium subscription at any time from your dashboard. 
+            You'll continue to receive signals until the end of your billing period.
+          </p>
+        </div>
+        
+        <div class="card">
+          <h4 style="margin-bottom: var(--space-2);">What's the difference between Free and Premium signals?</h4>
+          <p style="margin: 0; color: var(--text-secondary);">
+            Free users receive 1 signal per day via email only. Premium subscribers get 3+ high-quality signals 
+            daily via both email and SMS, with advanced AI insights and real-time delivery.
+          </p>
+        </div>
+        
+        <div class="card">
+          <h4 style="margin-bottom: var(--space-2);">Do you guarantee profits?</h4>
+          <p style="margin: 0; color: var(--text-secondary);">
+            No. Forex trading carries inherent risk and past performance doesn't guarantee future results. 
+            Our signals are based on AI analysis to inform your trading decisions, but you trade at your own risk.
+          </p>
+        </div>
+        
+        <div class="card">
+          <h4 style="margin-bottom: var(--space-2);">How accurate are your signals?</h4>
+          <p style="margin: 0; color: var(--text-secondary);">
+            Our models maintain an average confidence score of 87%+. We provide full transparency with historical 
+            performance data, win rates, and detailed analytics in your dashboard.
+          </p>
+        </div>
+        
+        <div class="card">
+          <h4 style="margin-bottom: var(--space-2);">Is there a free trial for Premium?</h4>
+          <p style="margin: 0; color: var(--text-secondary);">
+            Our Free plan serves as an extended trial. Test our signal quality with 1 signal per day before 
+            upgrading to Premium for full access.
+          </p>
+        </div>
+        
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section-lg" style="background: var(--bg-secondary);">
+    <div class="container text-center">
+      <h2 style="margin-bottom: var(--space-4);">Start Receiving Signals Today</h2>
+      <p style="font-size: var(--text-lg); color: var(--text-secondary); max-width: 600px; margin: 0 auto var(--space-8) auto;">
+        Join hundreds of traders making informed decisions with AI-powered signals
+      </p>
+      <div class="flex gap-4 justify-center" style="flex-wrap: wrap;">
+        <button class="btn btn-primary btn-lg" onclick="handleFreePlan()">Start Free</button>
+        <button class="btn btn-outline btn-lg" onclick="handlePremiumPlan()">Go Premium</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer style="background: var(--bg-primary); padding: var(--space-12) 0 var(--space-6) 0; border-top: 1px solid var(--border-subtle);">
+    <div class="container">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-8); margin-bottom: var(--space-8);">
+        <div>
+          <div class="navbar-brand" style="margin-bottom: var(--space-4);">
+            <svg class="navbar-logo" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="20" cy="20" r="18" fill="url(#footer-gradient)" opacity="0.2"/>
+              <path d="M20 8L28 16L24 20L32 28L20 32L8 28L16 20L12 16L20 8Z" fill="url(#footer-gradient)"/>
+              <defs>
+                <linearGradient id="footer-gradient" x1="8" y1="8" x2="32" y2="32">
+                  <stop offset="0%" stop-color="#FFB800"/>
+                  <stop offset="100%" stop-color="#FFD447"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <span>AURALIS AI</span>
+          </div>
+          <p style="font-size: var(--text-sm); color: var(--text-muted);">
+            AI-powered forex signals<br/>from Ghana, for the world.
+          </p>
+        </div>
+        
+        <div>
+          <h6 style="margin-bottom: var(--space-3); color: var(--text-primary);">Product</h6>
+          <ul style="list-style: none;">
+            <li style="margin-bottom: var(--space-2);"><a href="pricing.html" style="font-size: var(--text-sm); color: var(--text-muted);">Pricing</a></li>
+            <li style="margin-bottom: var(--space-2);"><a href="dashboard.html" style="font-size: var(--text-sm); color: var(--text-muted);">Dashboard</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h6 style="margin-bottom: var(--space-3); color: var(--text-primary);">Company</h6>
+          <ul style="list-style: none;">
+            <li style="margin-bottom: var(--space-2);"><a href="enterprise.html" style="font-size: var(--text-sm); color: var(--text-muted);">Enterprise</a></li>
+            <li style="margin-bottom: var(--space-2);"><a href="index.html" style="font-size: var(--text-sm); color: var(--text-muted);">About</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h6 style="margin-bottom: var(--space-3); color: var(--text-primary);">Legal</h6>
+          <ul style="list-style: none;">
+            <li style="margin-bottom: var(--space-2);"><a href="#" style="font-size: var(--text-sm); color: var(--text-muted);">Terms</a></li>
+            <li style="margin-bottom: var(--space-2);"><a href="#" style="font-size: var(--text-sm); color: var(--text-muted);">Privacy</a></li>
+          </ul>
+        </div>
+      </div>
+      
+      <div style="padding-top: var(--space-6); border-top: 1px solid var(--border-subtle); text-align: center;">
+        <p style="font-size: var(--text-sm); color: var(--text-muted); margin: 0;">
+          © 2025 Auralis AI. All rights reserved. Built with 💛 in Ghana.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Paystack Integration -->
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  
+  <!-- Scripts -->
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/pricing.js"></script>
+  
+</body>
+</html>

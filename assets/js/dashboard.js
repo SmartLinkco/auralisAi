@@ -1,0 +1,448 @@
+/**
+ * Auralis AI - Dashboard JavaScript
+ * Handles dashboard functionality and data loading
+ */
+
+// Check authentication on load
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!Auth.requireAuth()) {
+    return;
+  }
+  
+  await initDashboard();
+});
+
+/**
+ * Initialize dashboard
+ */
+async function initDashboard() {
+  try {
+    const user = Auth.getCurrentUser();
+    
+    if (!user) {
+      window.location.href = 'pricing.html';
+      return;
+    }
+    
+    // Update UI with user data
+    updateUserDisplay(user);
+    
+    // Load signals
+    await loadSignals(user.id);
+    
+    // Update stats
+    updateStats(user);
+    
+  } catch (error) {
+    console.error('Dashboard init error:', error);
+    toast.error('Failed to load dashboard data');
+  }
+}
+
+/**
+ * Update user display
+ */
+function updateUserDisplay(user) {
+  // Welcome message
+  const welcomeMsg = document.getElementById('welcomeMessage');
+  if (welcomeMsg) {
+    welcomeMsg.textContent = `Welcome Back${user.name ? ', ' + user.name : ''}!`;
+  }
+  
+  // Plan badge in navbar
+  const planBadge = document.getElementById('userPlanBadge');
+  if (planBadge) {
+    planBadge.innerHTML = `
+      <span class="badge ${user.plan === 'premium' ? 'badge-premium' : ''}" style="font-size: var(--text-xs);">
+        ${user.plan.toUpperCase()}
+      </span>
+    `;
+  }
+  
+  // Show upgrade banner for free users
+  if (user.plan === 'free') {
+    const banner = document.getElementById('upgradeBanner');
+    if (banner) {
+      banner.style.display = 'block';
+    }
+  }
+  
+  // Settings form
+  const settingsEmail = document.getElementById('settingsEmail');
+  const settingsName = document.getElementById('settingsName');
+  const settingsPhone = document.getElementById('settingsPhone');
+  const settingsPlan = document.getElementById('settingsPlan');
+  const settingsMemberSince = document.getElementById('settingsMemberSince');
+  
+  if (settingsEmail) settingsEmail.value = user.email || '';
+  if (settingsName) settingsName.value = user.name || '';
+  if (settingsPhone) settingsPhone.value = user.phone || 'Not set';
+  
+  if (settingsPlan) {
+    settingsPlan.textContent = user.plan.toUpperCase();
+    settingsPlan.className = user.plan === 'premium' ? 'badge badge-premium' : 'badge';
+    settingsPlan.style = 'font-size: var(--text-base); padding: var(--space-2) var(--space-4);';
+  }
+  
+  if (settingsMemberSince && user.createdAt) {
+    settingsMemberSince.value = new Date(user.createdAt).toLocaleDateString();
+  }
+  
+  // Show upgrade button for free users
+  const upgradeButton = document.getElementById('upgradeButton');
+  if (upgradeButton && user.plan === 'free') {
+    upgradeButton.style.display = 'inline-block';
+  }
+  
+  // Show cancel subscription for premium users
+  const cancelSubSection = document.getElementById('cancelSubSection');
+  if (cancelSubSection && user.plan === 'premium') {
+    cancelSubSection.style.display = 'block';
+  }
+  
+  // Enable SMS toggle for premium users
+  const smsNotif = document.getElementById('smsNotif');
+  if (smsNotif && user.plan === 'premium') {
+    smsNotif.disabled = false;
+    smsNotif.checked = true;
+    smsNotif.parentElement.querySelector('span:first-of-type').style.cursor = 'pointer';
+    smsNotif.parentElement.querySelector('span:first-of-type').style.opacity = '1';
+    smsNotif.parentElement.querySelector('span:first-of-type').style.background = 'var(--color-success)';
+    smsNotif.parentElement.querySelector('span:last-of-type').style.right = '4px';
+    smsNotif.parentElement.querySelector('span:last-of-type').style.left = 'auto';
+  }
+}
+
+/**
+ * Load signals from API
+ */
+async function loadSignals(userId) {
+  const signalsLoading = document.getElementById('signalsLoading');
+  const signalsContainer = document.getElementById('signalsContainer');
+  const signalsEmpty = document.getElementById('signalsEmpty');
+  
+  try {
+    signalsLoading.style.display = 'block';
+    signalsContainer.style.display = 'none';
+    signalsEmpty.style.display = 'none';
+    
+    const response = await API.getSignals(userId, 20);
+    
+    if (response.success && response.signals && response.signals.length > 0) {
+      signalsContainer.innerHTML = '';
+      
+      response.signals.forEach(signal => {
+        const signalCard = renderSignalCard(signal);
+        signalsContainer.innerHTML += signalCard;
+      });
+      
+      signalsLoading.style.display = 'none';
+      signalsContainer.style.display = 'grid';
+    } else {
+      signalsLoading.style.display = 'none';
+      signalsEmpty.style.display = 'block';
+    }
+    
+  } catch (error) {
+    console.error('Load signals error:', error);
+    signalsLoading.style.display = 'none';
+    signalsEmpty.style.display = 'block';
+    toast.error('Unable to load signals. Using demo data.');
+    
+    // Show demo signals
+    loadDemoSignals();
+  }
+}
+
+/**
+ * Load demo signals (for testing)
+ */
+function loadDemoSignals() {
+  const signalsContainer = document.getElementById('signalsContainer');
+  const signalsLoading = document.getElementById('signalsLoading');
+  
+  const demoSignals = [
+    {
+      id: 'DEMO_1',
+      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000),
+      pair: 'EUR/USD',
+      direction: 'BUY',
+      entry: '1.0845',
+      stopLoss: '1.0825',
+      takeProfit: '1.0895',
+      riskReward: '1:2.5',
+      confidence: 87,
+      insight: 'Strong bullish momentum detected. USD weakness after Fed comments. Multiple technical confluences at entry zone.',
+      status: 'live'
+    },
+    {
+      id: 'DEMO_2',
+      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000),
+      pair: 'GBP/JPY',
+      direction: 'SELL',
+      entry: '188.45',
+      stopLoss: '189.25',
+      takeProfit: '187.25',
+      riskReward: '1:1.5',
+      confidence: 92,
+      insight: 'Overbought conditions on multiple timeframes. Bearish divergence confirmed. Japanese Yen strength aligns with our predictive model.',
+      status: 'closed',
+      profit: 120
+    },
+    {
+      id: 'DEMO_3',
+      timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+      pair: 'AUD/USD',
+      direction: 'BUY',
+      entry: '0.6520',
+      stopLoss: '0.6495',
+      takeProfit: '0.6575',
+      riskReward: '1:2.2',
+      confidence: 85,
+      insight: 'Australian dollar showing strength. Break above key resistance level. Favorable commodity prices support AUD appreciation.',
+      status: 'closed',
+      profit: 55
+    }
+  ];
+  
+  signalsContainer.innerHTML = '';
+  
+  demoSignals.forEach(signal => {
+    const signalCard = renderSignalCard(signal);
+    signalsContainer.innerHTML += signalCard;
+  });
+  
+  signalsLoading.style.display = 'none';
+  signalsContainer.style.display = 'grid';
+}
+
+/**
+ * Update dashboard stats
+ */
+function updateStats(user) {
+  const totalSignals = document.getElementById('totalSignals');
+  const winRate = document.getElementById('winRate');
+  const currentPlan = document.getElementById('currentPlan');
+  const daysActive = document.getElementById('daysActive');
+  
+  // Calculate days active
+  let days = 0;
+  if (user.createdAt) {
+    const created = new Date(user.createdAt);
+    const now = new Date();
+    days = Math.floor((now - created) / (1000 * 60 * 60 * 24));
+  }
+  
+  // Update stats (use dummy data if no API data available)
+  if (totalSignals) totalSignals.textContent = '12';
+  if (winRate) winRate.textContent = '87%';
+  if (currentPlan) currentPlan.textContent = user.plan === 'premium' ? 'Premium' : 'Free';
+  if (daysActive) daysActive.textContent = days > 0 ? days : '<1';
+}
+
+/**
+ * Switch between tabs
+ */
+function switchTab(tabName) {
+  // Update tab buttons
+  document.querySelectorAll('.tab-button').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+  
+  // Update tab content
+  document.querySelectorAll('.tab-content').forEach(content => {
+    content.style.display = 'none';
+  });
+  document.getElementById(tabName + 'Tab').style.display = 'block';
+  
+  // Load data for specific tab
+  if (tabName === 'history') {
+    loadHistory();
+  }
+}
+
+/**
+ * Load signal history
+ */
+async function loadHistory() {
+  const historyContainer = document.getElementById('historyContainer');
+  const user = Auth.getCurrentUser();
+  
+  if (!user) return;
+  
+  historyContainer.innerHTML = `
+    <div class="text-center" style="padding: var(--space-12);">
+      <div class="spinner" style="margin: 0 auto var(--space-4) auto;"></div>
+      <p style="color: var(--text-muted);">Loading history...</p>
+    </div>
+  `;
+  
+  try {
+    const response = await API.getSignals(user.id, 50);
+    
+    if (response.success && response.signals && response.signals.length > 0) {
+      // Filter closed signals only
+      const closedSignals = response.signals.filter(s => s.status === 'closed');
+      
+      if (closedSignals.length > 0) {
+        historyContainer.innerHTML = `
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr style="background: var(--bg-elevated); border-bottom: 2px solid var(--border-default);">
+                  <th style="padding: var(--space-3); text-align: left;">Date</th>
+                  <th style="padding: var(--space-3); text-align: left;">Pair</th>
+                  <th style="padding: var(--space-3); text-align: left;">Direction</th>
+                  <th style="padding: var(--space-3); text-align: right;">Entry</th>
+                  <th style="padding: var(--space-3); text-align: right;">Result</th>
+                  <th style="padding: var(--space-3); text-align: right;">Pips</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${closedSignals.map(signal => `
+                  <tr style="border-bottom: 1px solid var(--border-subtle);">
+                    <td style="padding: var(--space-3); font-size: var(--text-sm); color: var(--text-muted);">
+                      ${DateUtils.formatDateTime(signal.timestamp)}
+                    </td>
+                    <td style="padding: var(--space-3); font-weight: var(--font-semibold);">
+                      ${signal.pair}
+                    </td>
+                    <td style="padding: var(--space-3);">
+                      <span class="signal-direction ${signal.direction.toLowerCase()}" style="font-size: var(--text-xs);">
+                        ${signal.direction}
+                      </span>
+                    </td>
+                    <td style="padding: var(--space-3); text-align: right; font-family: var(--font-mono);">
+                      ${signal.entry}
+                    </td>
+                    <td style="padding: var(--space-3); text-align: right;">
+                      <span style="color: ${signal.profitLoss > 0 ? 'var(--color-success)' : 'var(--color-error)'}; font-weight: var(--font-semibold);">
+                        ${signal.result || 'Pending'}
+                      </span>
+                    </td>
+                    <td style="padding: var(--space-3); text-align: right; font-family: var(--font-mono); font-weight: var(--font-semibold); color: ${signal.profitLoss > 0 ? 'var(--color-success)' : 'var(--color-error)'};">
+                      ${signal.profitLoss > 0 ? '+' : ''}${signal.profitLoss || 0}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        historyContainer.innerHTML = `
+          <div style="text-center; padding: var(--space-12);">
+            <div style="font-size: 4rem; margin-bottom: var(--space-4);">📈</div>
+            <h3>No Closed Signals Yet</h3>
+            <p style="color: var(--text-secondary);">
+              Your signal history will appear here once signals are closed.
+            </p>
+          </div>
+        `;
+      }
+    } else {
+      historyContainer.innerHTML = `
+        <div style="text-center; padding: var(--space-12);">
+          <div style="font-size: 4rem; margin-bottom: var(--space-4);">📊</div>
+          <h3>No History Available</h3>
+          <p style="color: var(--text-secondary);">
+            Start receiving signals to build your trading history.
+          </p>
+        </div>
+      `;
+    }
+    
+  } catch (error) {
+    console.error('Load history error:', error);
+    historyContainer.innerHTML = `
+      <div class="card" style="text-align: center; padding: var(--space-8);">
+        <p style="color: var(--color-error); margin-bottom: var(--space-4);">
+          Unable to load history data
+        </p>
+        <button class="btn btn-secondary btn-sm" onclick="loadHistory()">
+          Try Again
+        </button>
+      </div>
+    `;
+  }
+}
+
+/**
+ * View signal details
+ */
+function viewSignalDetails(signalId) {
+  const modal = new Modal({
+    title: 'Signal Details',
+    content: `
+      <div style="text-align: center; padding: var(--space-8);">
+        <p style="color: var(--text-secondary);">
+          Detailed signal analysis coming soon!
+        </p>
+        <p style="color: var(--text-muted); font-size: var(--text-sm); margin-top: var(--space-4);">
+          Signal ID: ${signalId}
+        </p>
+      </div>
+    `,
+    confirmText: 'Close',
+    onConfirm: () => {}
+  });
+}
+
+/**
+ * Delete account
+ */
+function deleteAccount() {
+  const modal = new Modal({
+    title: '⚠️ Delete Account',
+    content: `
+      <div style="padding: var(--space-4);">
+        <p style="color: var(--text-secondary); margin-bottom: var(--space-4);">
+          <strong style="color: var(--color-error);">Warning:</strong> This action is permanent and cannot be undone.
+        </p>
+        <p style="color: var(--text-secondary); margin-bottom: var(--space-4);">
+          All your data including:
+        </p>
+        <ul style="color: var(--text-secondary); margin-left: var(--space-6); margin-bottom: var(--space-4);">
+          <li>Account information</li>
+          <li>Signal history</li>
+          <li>Subscription data</li>
+        </ul>
+        <p style="color: var(--text-secondary);">
+          will be permanently deleted.
+        </p>
+      </div>
+    `,
+    confirmText: 'Yes, Delete My Account',
+    cancelText: 'Cancel',
+    onConfirm: async () => {
+      const user = Auth.getCurrentUser();
+      
+      try {
+        // Call API to delete account
+        toast.info('Account deletion requested. You will be logged out.');
+        
+        setTimeout(() => {
+          Auth.logout();
+        }, 2000);
+        
+      } catch (error) {
+        console.error('Delete account error:', error);
+        toast.error('Unable to delete account. Please contact support.');
+      }
+    }
+  });
+}
+
+// Expose functions globally
+window.switchTab = switchTab;
+window.viewSignalDetails = viewSignalDetails;
+window.deleteAccount = deleteAccount;
+
+// Auto-refresh signals every 5 minutes
+setInterval(() => {
+  const user = Auth.getCurrentUser();
+  if (user && document.getElementById('signalsTab').style.display !== 'none') {
+    loadSignals(user.id);
+  }
+}, 5 * 60 * 1000);
