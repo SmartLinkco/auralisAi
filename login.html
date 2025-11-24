@@ -294,6 +294,7 @@
               // Focus on OTP input
               setTimeout(() => otpInput.focus(), 100);
             } else {
+              console.error('OTP request failed:', data);
               showToast(data.message || 'Failed to send verification code', 'error');
             }
 
