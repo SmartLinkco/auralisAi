@@ -464,8 +464,9 @@ function upgradeToPremium() {
     `,
     confirmText: 'Continue to Payment',
     cancelText: 'Maybe Later',
-    onConfirm: () => {
-      initiateUpgradePayment(user);
+    closeOnConfirm: false, // Don't auto-close, we'll close it manually after payment starts
+    onConfirm: (modalInstance) => {
+      initiateUpgradePayment(user, modalInstance);
     }
   });
 }
@@ -473,11 +474,16 @@ function upgradeToPremium() {
 /**
  * Initiate upgrade payment with Paystack
  */
-function initiateUpgradePayment(user) {
+function initiateUpgradePayment(user, modal) {
   // Check if Paystack is loaded
   if (typeof PaystackPop === 'undefined') {
     toast.error('Payment system not loaded. Please refresh the page.');
     return;
+  }
+  
+  // Close the modal before opening Paystack
+  if (modal) {
+    modal.close();
   }
   
   const handler = PaystackPop.setup({

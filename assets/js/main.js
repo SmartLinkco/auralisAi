@@ -154,6 +154,7 @@ class Modal {
     this.onCancel = options.onCancel || (() => {});
     this.confirmText = options.confirmText || 'Confirm';
     this.cancelText = options.cancelText || 'Cancel';
+    this.closeOnConfirm = options.closeOnConfirm !== false; // Default true, but can be disabled
     
     this.create();
   }
@@ -186,8 +187,10 @@ class Modal {
       this.close();
     });
     this.backdrop.querySelector('[data-action="confirm"]').addEventListener('click', () => {
-      this.onConfirm();
-      this.close();
+      this.onConfirm(this); // Pass modal instance to callback
+      if (this.closeOnConfirm) {
+        this.close();
+      }
     });
     
     // Click outside to close
