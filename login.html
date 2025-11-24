@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Auralis AI</title>
+  <meta name="description" content="Login to your Auralis AI account to access premium forex trading signals">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/images/auralis.png">
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="assets/css/variables.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <style>
+    .form-hint {
+      display: block;
+      margin-top: var(--space-2);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+    
+    .login-container {
+      padding-top: 120px;
+      padding-bottom: 80px;
+      min-height: 80vh;
+      display: flex;
+      align-items: center;
+    }
+    
+    .login-card {
+      max-width: 480px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    
+    .login-header {
+      text-align: center;
+      margin-bottom: var(--space-6);
+    }
+    
+    .login-header h1 {
+      margin-bottom: var(--space-2);
+      font-size: 32px;
+      font-weight: var(--font-bold);
+      background: linear-gradient(135deg, var(--primary) 0%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .login-header p {
+      color: var(--text-muted);
+      font-size: var(--text-base);
+    }
+    
+    .login-links {
+      margin-top: var(--space-6);
+      text-align: center;
+    }
+    
+    .login-links p {
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+    
+    .login-links a {
+      color: var(--primary);
+      font-weight: var(--font-semibold);
+      text-decoration: none;
+      transition: color var(--transition-base);
+    }
+    
+    .login-links a:hover {
+      color: var(--gold);
+    }
+    
+    .info-box {
+      margin-top: var(--space-4);
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="container navbar-container">
+      <a href="index.html" class="navbar-brand">
+        <img src="assets/images/auralis.png" alt="Auralis AI Logo" class="navbar-logo" style="width: 40px; height: 40px; object-fit: contain;">
+        <span>AURALIS AI</span>
+      </a>
+      
+      <ul class="navbar-menu" id="navbarMenu">
+        <li><a href="index.html" class="navbar-link">Home</a></li>
+        <li><a href="pricing.html" class="navbar-link">Pricing</a></li>
+        <li><a href="login.html" class="navbar-link active">Login</a></li>
+        <li><a href="dashboard.html" class="btn btn-primary btn-sm">Dashboard</a></li>
+      </ul>
+      
+      <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Login Section -->
+  <section class="section login-container">
+    <div class="container">
+      <div class="login-card">
+        <!-- Login Card -->
+        <div class="card" style="padding: var(--space-8);">
+          <div class="login-header">
+            <h1>Welcome Back</h1>
+            <p>Login to access your trading signals</p>
+          </div>
+
+          <!-- Login Form -->
+          <form id="loginForm">
+            <div class="form-group">
+              <label for="email" class="form-label">Email Address</label>
+              <input 
+                type="email" 
+                id="email" 
+                name="email" 
+                class="form-input" 
+                placeholder="your@email.com" 
+                required
+              >
+              <span class="form-error" id="emailError"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="phone" class="form-label">Phone Number</label>
+              <input 
+                type="tel" 
+                id="phone" 
+                name="phone" 
+                class="form-input" 
+                placeholder="+233 XX XXX XXXX or 0XX XXX XXXX" 
+                required
+              >
+              <span class="form-error" id="phoneError"></span>
+              <span class="form-hint">Use the phone number you registered with</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="loginBtn">
+              Login to Dashboard
+            </button>
+          </form>
+
+          <!-- Additional Links -->
+          <div class="login-links">
+            <p>
+              Don't have an account? 
+              <a href="pricing.html">Subscribe Now</a>
+            </p>
+          </div>
+        </div>
+
+        <!-- Info Box -->
+        <div class="alert info-box" style="background: rgba(0, 217, 255, 0.1); border-color: var(--primary);">
+          <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted);">
+            🔒 We verify your identity using your email and phone number. No passwords required for simplicity and security.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer style="background: var(--bg-primary); padding: var(--space-12) 0 var(--space-6) 0; border-top: 1px solid var(--border-subtle);">
+    <div class="container">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-8); margin-bottom: var(--space-8);">
+        <div>
+          <div class="navbar-brand" style="margin-bottom: var(--space-4);">
+            <img src="assets/images/auralis.png" alt="Auralis AI Logo" class="navbar-logo" style="width: 40px; height: 40px; object-fit: contain;">
+            <span>AURALIS AI</span>
+          </div>
+          <p style="font-size: var(--text-sm); color: var(--text-muted);">
+            AI-powered forex signals<br/>from Ghana, for the world.
+          </p>
+        </div>
+        
+        <div>
+          <h6 style="margin-bottom: var(--space-3); color: var(--text-primary);">Product</h6>
+          <ul style="list-style: none;">
+            <li style="margin-bottom: var(--space-2);"><a href="pricing.html" style="font-size: var(--text-sm); color: var(--text-muted);">Pricing</a></li>
+            <li style="margin-bottom: var(--space-2);"><a href="dashboard.html" style="font-size: var(--text-sm); color: var(--text-muted);">Dashboard</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h6 style="margin-bottom: var(--space-3); color: var(--text-primary);">Company</h6>
+          <ul style="list-style: none;">
+            <li style="margin-bottom: var(--space-2);"><a href="enterprise.html" style="font-size: var(--text-sm); color: var(--text-muted);">Enterprise</a></li>
+            <li style="margin-bottom: var(--space-2);"><a href="index.html" style="font-size: var(--text-sm); color: var(--text-muted);">About</a></li>
+          </ul>
+        </div>
+        
+        <div>
+          <h6 style="margin-bottom: var(--space-3); color: var(--text-primary);">Legal</h6>
+          <ul style="list-style: none;">
+            <li style="margin-bottom: var(--space-2);"><a href="#" style="font-size: var(--text-sm); color: var(--text-muted);">Terms</a></li>
+            <li style="margin-bottom: var(--space-2);"><a href="#" style="font-size: var(--text-sm); color: var(--text-muted);">Privacy</a></li>
+          </ul>
+        </div>
+      </div>
+      
+      <div style="padding-top: var(--space-6); border-top: 1px solid var(--border-subtle); text-align: center;">
+        <p style="font-size: var(--text-sm); color: var(--text-muted); margin: 0;">
+          © 2025 Auralis AI. All rights reserved. Built with 💛 in Ghana.
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="assets/js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Check if already logged in
+      if (Auth.isAuthenticated()) {
+        window.location.href = 'dashboard.html';
+        return;
+      }
+
+      const loginForm = document.getElementById('loginForm');
+      const emailInput = document.getElementById('email');
+      const phoneInput = document.getElementById('phone');
+      const loginBtn = document.getElementById('loginBtn');
+      const emailError = document.getElementById('emailError');
+      const phoneError = document.getElementById('phoneError');
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        // Clear previous errors
+        emailError.textContent = '';
+        phoneError.textContent = '';
+
+        const email = emailInput.value.trim();
+        const phone = phoneInput.value.trim();
+
+        // Validate inputs
+        let hasError = false;
+
+        if (!Validation.email(email)) {
+          emailError.textContent = 'Please enter a valid email address';
+          hasError = true;
+        }
+
+        if (!Validation.phone(phone)) {
+          phoneError.textContent = 'Please enter a valid Ghana phone number';
+          hasError = true;
+        }
+
+        if (hasError) return;
+
+        // Show loading state
+        showLoading(loginBtn);
+
+        try {
+          // Call login API
+          const response = await fetch(CONFIG.apiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              action: 'login',
+              email: email,
+              phone: phone
+            })
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            // Save user data to localStorage
+            Auth.setCurrentUser(data.user);
+
+            // Show success message
+            showToast('Login successful! Redirecting...', 'success');
+
+            // Redirect to dashboard
+            setTimeout(() => {
+              window.location.href = 'dashboard.html';
+            }, 1000);
+          } else {
+            hideLoading(loginBtn);
+            showToast(data.message || 'Login failed. Please check your credentials.', 'error');
+          }
+        } catch (error) {
+          console.error('Login error:', error);
+          hideLoading(loginBtn);
+          showToast('An error occurred. Please try again.', 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
