@@ -297,7 +297,7 @@ async function loadHistory() {
   `;
   
   try {
-    const response = await API.getSignals(user.id, 50);
+    const response = await API.getSignals(user.id, 50, user.plan);
     
     if (response.success && response.signals && response.signals.length > 0) {
       // Filter closed signals only
@@ -461,6 +461,6 @@ window.deleteAccount = deleteAccount;
 setInterval(() => {
   const user = Auth.getCurrentUser();
   if (user && document.getElementById('signalsTab').style.display !== 'none') {
-    loadSignals(user.id);
+    loadSignals(user);
   }
 }, 5 * 60 * 1000);

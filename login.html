@@ -354,8 +354,20 @@
               // Debug: Log user data received from backend
               console.log('Backend verifyOTP response - user data:', data.user);
               
+              // Transform user object to match frontend expectations
+              // Backend returns 'userId' but frontend expects 'id'
+              const user = {
+                id: data.user.userId,
+                email: data.user.email,
+                name: data.user.name,
+                phone: data.user.phone,
+                plan: data.user.plan,
+                status: data.user.status,
+                createdAt: data.user.createdAt
+              };
+              
               // Save user data to localStorage
-              Auth.setCurrentUser(data.user);
+              Auth.setCurrentUser(user);
 
               // Show success message
               showToast('Login successful! Redirecting...', 'success');
