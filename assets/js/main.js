@@ -500,9 +500,117 @@ style.textContent = `
 document.head.appendChild(style);
 
 // ============================================
+// TOAST NOTIFICATIONS
+// ============================================
+
+function showToast(message, type = 'info') {
+  // Remove existing toast if any
+  const existingToast = document.querySelector('.toast-notification');
+  if (existingToast) {
+    existingToast.remove();
+  }
+
+  // Create toast element
+  const toast = document.createElement('div');
+  toast.className = `toast-notification toast-${type}`;
+  toast.innerHTML = `
+    <div class="toast-content">
+      <span class="toast-icon">${type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ'}</span>
+      <span class="toast-message">${message}</span>
+    </div>
+  `;
+
+  // Add styles
+  const style = document.createElement('style');
+  style.textContent = `
+    .toast-notification {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      min-width: 300px;
+      max-width: 500px;
+      padding: 16px 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      z-index: 10000;
+      animation: slideIn 0.3s ease-out;
+    }
+    
+    @keyframes slideIn {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    
+    .toast-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .toast-icon {
+      font-size: 20px;
+      font-weight: bold;
+    }
+    
+    .toast-message {
+      flex: 1;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+    
+    .toast-success {
+      border-left: 4px solid var(--success);
+    }
+    
+    .toast-success .toast-icon {
+      color: var(--success);
+    }
+    
+    .toast-error {
+      border-left: 4px solid var(--error);
+    }
+    
+    .toast-error .toast-icon {
+      color: var(--error);
+    }
+    
+    .toast-info {
+      border-left: 4px solid var(--primary);
+    }
+    
+    .toast-info .toast-icon {
+      color: var(--primary);
+    }
+  `;
+  
+  if (!document.querySelector('style[data-toast-styles]')) {
+    style.setAttribute('data-toast-styles', 'true');
+    document.head.appendChild(style);
+  }
+
+  // Add to page
+  document.body.appendChild(toast);
+
+  // Auto remove after 5 seconds
+  setTimeout(() => {
+    toast.style.animation = 'slideIn 0.3s ease-out reverse';
+    setTimeout(() => toast.remove(), 300);
+  }, 5000);
+}
+
+// ============================================
 // CONSOLE BRANDING
 // ============================================
 
 console.log('%c🚀 Auralis AI', 'font-size: 24px; font-weight: bold; color: #FFB800;');
 console.log('%cAI-Powered Forex Signals', 'font-size: 14px; color: #00D9FF;');
 console.log('%cBuilt with 💛 in Ghana', 'font-size: 12px; color: #778DA9;');
+

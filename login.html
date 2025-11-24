@@ -133,22 +133,28 @@
               <span class="form-error" id="emailError"></span>
             </div>
 
-            <div class="form-group">
-              <label for="phone" class="form-label">Phone Number</label>
+            <div class="form-group" id="otpSection" style="display: none;">
+              <label for="otp" class="form-label">Enter 4-Digit OTP</label>
               <input 
-                type="tel" 
-                id="phone" 
-                name="phone" 
+                type="text" 
+                id="otp" 
+                name="otp" 
                 class="form-input" 
-                placeholder="+233 XX XXX XXXX or 0XX XXX XXXX" 
-                required
+                placeholder="0000" 
+                maxlength="4"
+                pattern="[0-9]{4}"
+                style="font-size: 24px; letter-spacing: 8px; text-align: center; font-weight: 700;"
               >
-              <span class="form-error" id="phoneError"></span>
-              <span class="form-hint">Use the phone number you registered with</span>
+              <span class="form-error" id="otpError"></span>
+              <span class="form-hint">Check your email for the verification code</span>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block" id="loginBtn">
-              Login to Dashboard
+              Request Login Code
+            </button>
+            
+            <button type="button" class="btn btn-outline btn-block" id="resendBtn" style="display: none; margin-top: 12px;">
+              Resend Code
             </button>
           </form>
 
@@ -164,7 +170,7 @@
         <!-- Info Box -->
         <div class="alert info-box" style="background: rgba(0, 217, 255, 0.1); border-color: var(--primary);">
           <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted);">
-            🔒 We verify your identity using your email and phone number. No passwords required for simplicity and security.
+            🔒 We'll send a 4-digit verification code to your email. No passwords required for simplicity and security.
           </p>
         </div>
       </div>
@@ -230,75 +236,162 @@
 
       const loginForm = document.getElementById('loginForm');
       const emailInput = document.getElementById('email');
-      const phoneInput = document.getElementById('phone');
+      const otpInput = document.getElementById('otp');
       const loginBtn = document.getElementById('loginBtn');
+      const resendBtn = document.getElementById('resendBtn');
       const emailError = document.getElementById('emailError');
-      const phoneError = document.getElementById('phoneError');
+      const otpError = document.getElementById('otpError');
+      const otpSection = document.getElementById('otpSection');
+
+      let otpRequested = false;
+      let currentEmail = '';
 
       loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         // Clear previous errors
         emailError.textContent = '';
-        phoneError.textContent = '';
+        otpError.textContent = '';
 
         const email = emailInput.value.trim();
-        const phone = phoneInput.value.trim();
 
-        // Validate inputs
-        let hasError = false;
+        if (!otpRequested) {
+          // Step 1: Request OTP
+          if (!Validation.email(email)) {
+            emailError.textContent = 'Please enter a valid email address';
+            return;
+          }
 
-        if (!Validation.email(email)) {
-          emailError.textContent = 'Please enter a valid email address';
-          hasError = true;
+          // Show loading state
+          showLoading(loginBtn);
+
+          try {
+            const response = await fetch(CONFIG.apiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                action: 'requestOTP',
+                email: email
+              })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+              // OTP sent successfully
+              currentEmail = email;
+              otpRequested = true;
+              
+              // Show OTP input section
+              otpSection.style.display = 'block';
+              emailInput.disabled = true;
+              loginBtn.textContent = 'Verify & Login';
+              resendBtn.style.display = 'block';
+              
+              showToast('Verification code sent to your email!', 'success');
+              
+              // Focus on OTP input
+              setTimeout(() => otpInput.focus(), 100);
+            } else {
+              showToast(data.message || 'Failed to send verification code', 'error');
+            }
+
+            hideLoading(loginBtn);
+          } catch (error) {
+            console.error('Request OTP error:', error);
+            hideLoading(loginBtn);
+            showToast('An error occurred. Please try again.', 'error');
+          }
+        } else {
+          // Step 2: Verify OTP
+          const otp = otpInput.value.trim();
+
+          if (!otp || otp.length !== 4) {
+            otpError.textContent = 'Please enter the 4-digit code';
+            return;
+          }
+
+          // Show loading state
+          showLoading(loginBtn);
+
+          try {
+            const response = await fetch(CONFIG.apiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                action: 'verifyOTP',
+                email: currentEmail,
+                otp: otp
+              })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+              // Save user data to localStorage
+              Auth.setCurrentUser(data.user);
+
+              // Show success message
+              showToast('Login successful! Redirecting...', 'success');
+
+              // Redirect to dashboard
+              setTimeout(() => {
+                window.location.href = 'dashboard.html';
+              }, 1000);
+            } else {
+              hideLoading(loginBtn);
+              otpError.textContent = data.message || 'Invalid verification code';
+              showToast(data.message || 'Invalid verification code', 'error');
+            }
+          } catch (error) {
+            console.error('Verify OTP error:', error);
+            hideLoading(loginBtn);
+            showToast('An error occurred. Please try again.', 'error');
+          }
         }
+      });
 
-        if (!Validation.phone(phone)) {
-          phoneError.textContent = 'Please enter a valid Ghana phone number';
-          hasError = true;
-        }
-
-        if (hasError) return;
-
-        // Show loading state
-        showLoading(loginBtn);
+      // Resend OTP button
+      resendBtn.addEventListener('click', async () => {
+        showLoading(resendBtn);
 
         try {
-          // Call login API
           const response = await fetch(CONFIG.apiUrl, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              action: 'login',
-              email: email,
-              phone: phone
+              action: 'requestOTP',
+              email: currentEmail
             })
           });
 
           const data = await response.json();
 
           if (data.success) {
-            // Save user data to localStorage
-            Auth.setCurrentUser(data.user);
-
-            // Show success message
-            showToast('Login successful! Redirecting...', 'success');
-
-            // Redirect to dashboard
-            setTimeout(() => {
-              window.location.href = 'dashboard.html';
-            }, 1000);
+            showToast('New verification code sent!', 'success');
+            otpInput.value = '';
+            otpInput.focus();
           } else {
-            hideLoading(loginBtn);
-            showToast(data.message || 'Login failed. Please check your credentials.', 'error');
+            showToast(data.message || 'Failed to resend code', 'error');
           }
+
+          hideLoading(resendBtn);
         } catch (error) {
-          console.error('Login error:', error);
-          hideLoading(loginBtn);
+          console.error('Resend OTP error:', error);
+          hideLoading(resendBtn);
           showToast('An error occurred. Please try again.', 'error');
         }
+      });
+
+      // Auto-format OTP input (only numbers)
+      otpInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^0-9]/g, '');
       });
     });
   </script>
