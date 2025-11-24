@@ -26,8 +26,122 @@
   <!-- Preconnect to external resources -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  
+  <style>
+    /* Animated Background */
+    .hero-background {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      z-index: -1;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    }
+    
+    .hero-background::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 50% 50%, rgba(0, 217, 255, 0.08) 0%, transparent 50%),
+                  radial-gradient(circle at 80% 20%, rgba(255, 184, 0, 0.06) 0%, transparent 40%),
+                  radial-gradient(circle at 20% 80%, rgba(0, 217, 255, 0.05) 0%, transparent 40%);
+      animation: gradientShift 20s ease-in-out infinite;
+    }
+    
+    .floating-particles {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      background: rgba(0, 217, 255, 0.4);
+      border-radius: 50%;
+      animation: float 15s infinite ease-in-out;
+      box-shadow: 0 0 10px rgba(0, 217, 255, 0.3);
+    }
+    
+    .particle:nth-child(2n) {
+      background: rgba(255, 184, 0, 0.3);
+      box-shadow: 0 0 10px rgba(255, 184, 0, 0.2);
+      animation-duration: 18s;
+    }
+    
+    .particle:nth-child(3n) {
+      animation-duration: 22s;
+      width: 2px;
+      height: 2px;
+    }
+    
+    @keyframes gradientShift {
+      0%, 100% {
+        transform: translate(0, 0) rotate(0deg);
+      }
+      33% {
+        transform: translate(-10%, -10%) rotate(120deg);
+      }
+      66% {
+        transform: translate(10%, 10%) rotate(240deg);
+      }
+    }
+    
+    @keyframes float {
+      0%, 100% {
+        transform: translateY(0) translateX(0) scale(1);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-100vh) translateX(20px) scale(0.8);
+        opacity: 0;
+      }
+    }
+    
+    /* Grid overlay */
+    .grid-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(rgba(0, 217, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 217, 255, 0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: gridMove 30s linear infinite;
+    }
+    
+    @keyframes gridMove {
+      0% {
+        transform: translate(0, 0);
+      }
+      100% {
+        transform: translate(50px, 50px);
+      }
+    }
+  </style>
 </head>
 <body>
+  
+  <!-- Animated Background -->
+  <div class="hero-background">
+    <div class="grid-overlay"></div>
+    <div class="floating-particles" id="particles"></div>
+  </div>
   
   <!-- Navigation -->
   <nav class="navbar">
@@ -523,6 +637,47 @@
 
   <!-- Scripts -->
   <script src="assets/js/main.js"></script>
+  
+  <!-- Particle Generation Script -->
+  <script>
+    // Generate floating particles
+    const particlesContainer = document.getElementById('particles');
+    const particleCount = 50;
+    
+    for (let i = 0; i < particleCount; i++) {
+      const particle = document.createElement('div');
+      particle.className = 'particle';
+      
+      // Random starting position
+      particle.style.left = Math.random() * 100 + '%';
+      particle.style.top = Math.random() * 100 + '%';
+      
+      // Random animation delay
+      particle.style.animationDelay = Math.random() * 15 + 's';
+      
+      // Random size variation
+      const size = Math.random() * 2 + 1;
+      particle.style.width = size + 'px';
+      particle.style.height = size + 'px';
+      
+      particlesContainer.appendChild(particle);
+    }
+    
+    // Mouse move parallax effect
+    let mouseX = 0;
+    let mouseY = 0;
+    
+    document.addEventListener('mousemove', (e) => {
+      mouseX = (e.clientX / window.innerWidth - 0.5) * 20;
+      mouseY = (e.clientY / window.innerHeight - 0.5) * 20;
+      
+      const heroBackground = document.querySelector('.hero-background::before');
+      if (heroBackground) {
+        document.querySelector('.hero-background').style.transform = 
+          `translate(${mouseX}px, ${mouseY}px)`;
+      }
+    });
+  </script>
   
 </body>
 </html>
