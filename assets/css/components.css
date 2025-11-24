@@ -570,6 +570,10 @@
 }
 
 @media (max-width: 768px) {
+  .navbar-container {
+    padding: var(--space-4) var(--space-4);
+  }
+  
   .navbar-menu {
     position: fixed;
     top: 72px;
@@ -581,7 +585,7 @@
     background: var(--bg-overlay);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border-subtle);
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-6);
     display: none;
   }
   
