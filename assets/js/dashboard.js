@@ -28,7 +28,7 @@ async function initDashboard() {
     updateUserDisplay(user);
     
     // Load signals
-    await loadSignals(user.id);
+    await loadSignals(user);
     
     // Update stats
     updateStats(user);
@@ -116,7 +116,7 @@ function updateUserDisplay(user) {
 /**
  * Load signals from API
  */
-async function loadSignals(userId) {
+async function loadSignals(user) {
   const signalsLoading = document.getElementById('signalsLoading');
   const signalsContainer = document.getElementById('signalsContainer');
   const signalsEmpty = document.getElementById('signalsEmpty');
@@ -126,10 +126,28 @@ async function loadSignals(userId) {
     signalsContainer.style.display = 'none';
     signalsEmpty.style.display = 'none';
     
-    const response = await API.getSignals(userId, 20);
+    const response = await API.getSignals(user.id, 20, user.plan);
     
     if (response.success && response.signals && response.signals.length > 0) {
       signalsContainer.innerHTML = '';
+      
+      // Add plan filter notice for free users
+      if (user.plan === 'free') {
+        const notice = `
+          <div style="grid-column: 1 / -1; background: rgba(255, 184, 0, 0.1); border: 1px solid rgba(255, 184, 0, 0.3); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+            <p style="margin: 0; font-size: 14px; color: var(--text-muted); text-align: center;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 6px;">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="16" x2="12" y2="12"/>
+                <line x1="12" y1="8" x2="12.01" y2="8"/>
+              </svg>
+              Free Plan: Showing first trade of each day only. 
+              <a href="pricing.html" style="color: var(--primary); font-weight: 600; text-decoration: underline;">Upgrade to Premium</a> for all trades.
+            </p>
+          </div>
+        `;
+        signalsContainer.innerHTML += notice;
+      }
       
       response.signals.forEach(signal => {
         const signalCard = renderSignalCard(signal);

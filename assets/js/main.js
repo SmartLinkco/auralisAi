@@ -247,8 +247,8 @@ const API = {
     return await this.call('subscribe', { email, phone, plan, name });
   },
   
-  async getSignals(userId, limit = 10) {
-    return await this.call('getSignals', { userId, limit });
+  async getSignals(userId, limit = 10, plan = 'free') {
+    return await this.call('getSignals', { userId, limit, plan });
   },
   
   async verifyPayment(reference) {
