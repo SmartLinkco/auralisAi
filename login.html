@@ -303,6 +303,8 @@
               currentEmail = email;
               otpRequested = true;
               
+              hideLoading(loginBtn);
+              
               // Show OTP input section
               otpSection.style.display = 'block';
               emailInput.disabled = true;
@@ -316,9 +318,8 @@
             } else {
               console.error('OTP request failed:', data);
               showToast(data.message || 'Failed to send verification code', 'error');
+              hideLoading(loginBtn);
             }
-
-            hideLoading(loginBtn);
           } catch (error) {
             console.error('Request OTP error:', error);
             hideLoading(loginBtn);
