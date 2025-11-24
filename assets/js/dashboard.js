@@ -408,6 +408,147 @@ function viewSignalDetails(signalId) {
 }
 
 /**
+ * Upgrade to premium
+ */
+function upgradeToPremium() {
+  const user = Auth.getCurrentUser();
+  
+  if (!user) {
+    toast.error('Please log in to upgrade');
+    return;
+  }
+  
+  if (user.plan === 'premium') {
+    toast.info('You are already on the Premium plan!');
+    return;
+  }
+  
+  const modal = new Modal({
+    title: '🚀 Upgrade to Premium',
+    content: `
+      <div style="padding: var(--space-4);">
+        <div style="text-align: center; margin-bottom: var(--space-6);">
+          <div style="font-size: 48px; margin-bottom: var(--space-3);">⭐</div>
+          <h3 style="margin: 0 0 var(--space-2); font-size: 24px; color: var(--primary);">GHS 120/month</h3>
+          <p style="margin: 0; color: var(--text-muted);">Unlock all premium features</p>
+        </div>
+        
+        <div style="background: rgba(0, 217, 255, 0.1); padding: var(--space-4); border-radius: 12px; margin-bottom: var(--space-4);">
+          <h4 style="margin: 0 0 var(--space-3); color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            Premium Benefits
+          </h4>
+          <ul style="margin: 0; padding-left: var(--space-5); color: var(--text-secondary); line-height: 1.8;">
+            <li>3+ high-quality signals every day</li>
+            <li>SMS notifications for instant alerts</li>
+            <li>Priority email notifications</li>
+            <li>Advanced AI insights and analysis</li>
+            <li>Higher confidence trades</li>
+            <li>Full trade history access</li>
+          </ul>
+        </div>
+        
+        <div style="background: rgba(255, 184, 0, 0.1); padding: var(--space-3); border-radius: 8px; border: 1px solid rgba(255, 184, 0, 0.3); text-align: center;">
+          <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="16" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            You'll be redirected to secure payment with Paystack
+          </p>
+        </div>
+      </div>
+    `,
+    confirmText: 'Continue to Payment',
+    cancelText: 'Maybe Later',
+    onConfirm: () => {
+      initiateUpgradePayment(user);
+    }
+  });
+}
+
+/**
+ * Initiate upgrade payment with Paystack
+ */
+function initiateUpgradePayment(user) {
+  // Check if Paystack is loaded
+  if (typeof PaystackPop === 'undefined') {
+    toast.error('Payment system not loaded. Please refresh the page.');
+    return;
+  }
+  
+  const handler = PaystackPop.setup({
+    key: CONFIG.paystackPublicKey,
+    email: user.email,
+    amount: CONFIG.premiumPriceGHS * 100, // Convert to pesewas
+    currency: 'GHS',
+    ref: 'UPG_' + Math.floor(Math.random() * 1000000000) + '_' + Date.now(),
+    metadata: {
+      custom_fields: [
+        {
+          display_name: "User ID",
+          variable_name: "user_id",
+          value: user.id
+        },
+        {
+          display_name: "Email",
+          variable_name: "email",
+          value: user.email
+        },
+        {
+          display_name: "Action",
+          variable_name: "action",
+          value: "upgrade"
+        }
+      ]
+    },
+    callback: async (response) => {
+      toast.info('Verifying payment...');
+      
+      try {
+        // Verify payment with backend
+        const verifyResponse = await API.verifyPayment(response.reference);
+        
+        if (verifyResponse.success) {
+          // Process upgrade
+          const upgradeResponse = await API.upgradeToPremium(user.id, response.reference);
+          
+          if (upgradeResponse.success) {
+            // Update local user data
+            Auth.setCurrentUser({
+              ...user,
+              plan: 'premium'
+            });
+            
+            toast.success('🎉 Successfully upgraded to Premium!');
+            
+            // Reload page to show updated UI
+            setTimeout(() => {
+              window.location.reload();
+            }, 2000);
+          } else {
+            toast.error('Payment verified but upgrade failed. Contact support with reference: ' + response.reference);
+          }
+        } else {
+          toast.error('Payment verification failed. Contact support with reference: ' + response.reference);
+        }
+      } catch (error) {
+        console.error('Upgrade error:', error);
+        toast.error('Unable to complete upgrade. Contact support with reference: ' + response.reference);
+      }
+    },
+    onClose: () => {
+      toast.info('Payment cancelled');
+    }
+  });
+  
+  handler.openIframe();
+}
+
+/**
  * Delete account
  */
 function deleteAccount() {
@@ -455,6 +596,7 @@ function deleteAccount() {
 // Expose functions globally
 window.switchTab = switchTab;
 window.viewSignalDetails = viewSignalDetails;
+window.upgradeToPremium = upgradeToPremium;
 window.deleteAccount = deleteAccount;
 
 // Auto-refresh signals every 5 minutes

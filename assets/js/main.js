@@ -257,6 +257,10 @@ const API = {
   
   async getUserData(userId) {
     return await this.call('getUserData', { userId });
+  },
+  
+  async upgradeToPremium(userId, paymentReference) {
+    return await this.call('upgradeToPremium', { userId, paymentReference });
   }
 };
 
