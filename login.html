@@ -266,13 +266,12 @@
           showLoading(loginBtn);
 
           try {
-            const response = await fetch(CONFIG.apiUrl, {
+            const response = await fetch(`${CONFIG.apiUrl}?action=requestOTP`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json'
               },
               body: JSON.stringify({
-                action: 'requestOTP',
                 email: email
               })
             });
@@ -317,13 +316,12 @@
           showLoading(loginBtn);
 
           try {
-            const response = await fetch(CONFIG.apiUrl, {
+            const response = await fetch(`${CONFIG.apiUrl}?action=verifyOTP`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json'
               },
               body: JSON.stringify({
-                action: 'verifyOTP',
                 email: currentEmail,
                 otp: otp
               })
@@ -360,13 +358,12 @@
         showLoading(resendBtn);
 
         try {
-          const response = await fetch(CONFIG.apiUrl, {
+          const response = await fetch(`${CONFIG.apiUrl}?action=requestOTP`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              action: 'requestOTP',
               email: currentEmail
             })
           });

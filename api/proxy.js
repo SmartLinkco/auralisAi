@@ -56,60 +56,88 @@ export default async function handler(req) {
       }
     }
 
-    // Forward request to Google Apps Script
+    // Forward request to Google Apps Script with timeout
     const gasUrl = `${GAS_URL}?action=${action}`;
-    const gasResponse = await fetch(gasUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
-
-    const responseText = await gasResponse.text();
     
-    // Check if response is HTML (error page)
-    if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
-      console.error('GAS returned HTML instead of JSON:', responseText.substring(0, 200));
-      return new Response(JSON.stringify({
-        success: false,
-        message: 'Google Apps Script authorization error. Please ensure the script is deployed with "Anyone" access and the latest version is published.'
-      }), {
-        status: 500,
-        headers: {
-          'Content-Type': 'application/json',
-          'Access-Control-Allow-Origin': '*',
-        },
-      });
-    }
+    // Create abort controller for timeout
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000); // 25 second timeout
     
-    // Validate JSON response
     try {
-      JSON.parse(responseText);
-    } catch (e) {
-      console.error('Invalid JSON from GAS:', responseText);
-      return new Response(JSON.stringify({
-        success: false,
-        message: 'Invalid response from backend. Response: ' + responseText.substring(0, 100)
-      }), {
-        status: 500,
+      const gasResponse = await fetch(gasUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeout);
+      
+      const responseText = await gasResponse.text();
+      
+      // Check if response is HTML (error page)
+      if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
+        console.error('GAS returned HTML instead of JSON:', responseText.substring(0, 200));
+        return new Response(JSON.stringify({
+          success: false,
+          message: 'Google Apps Script authorization error. Please ensure the script is deployed with "Anyone" access and the latest version is published.'
+        }), {
+          status: 500,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+      
+      // Validate JSON response
+      try {
+        JSON.parse(responseText);
+      } catch (e) {
+        console.error('Invalid JSON from GAS:', responseText);
+        return new Response(JSON.stringify({
+          success: false,
+          message: 'Invalid response from backend. Response: ' + responseText.substring(0, 100)
+        }), {
+          status: 500,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+      
+      // Return valid JSON response with CORS headers
+      return new Response(responseText, {
+        status: gasResponse.status,
         headers: {
           'Content-Type': 'application/json',
           'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
         },
       });
+    } catch (fetchError) {
+      clearTimeout(timeout);
+      
+      // Check if it was a timeout
+      if (fetchError.name === 'AbortError') {
+        return new Response(JSON.stringify({
+          success: false,
+          message: 'Request timeout. The backend took too long to respond. Please check your Google Apps Script deployment.'
+        }), {
+          status: 504,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+      
+      throw fetchError; // Re-throw other errors to be caught by outer catch
     }
-    
-    // Return valid JSON response with CORS headers
-    return new Response(responseText, {
-      status: gasResponse.status,
-      headers: {
-        'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-      },
-    });
 
   } catch (error) {
     console.error('Proxy error:', error);
