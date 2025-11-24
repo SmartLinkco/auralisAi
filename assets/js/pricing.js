@@ -85,7 +85,7 @@ function handleFreePlan() {
       
       try {
         // Call API to create free account
-        const response = await API.subscribe(email, null, 'free');
+        const response = await API.subscribe(email, null, 'free', name);
         
         if (response.success) {
           // Store user data
@@ -242,7 +242,7 @@ async function processPremiumPayment() {
         
           if (verifyResponse.success) {
             // Create premium account
-            const subscribeResponse = await API.subscribe(email, phone, 'premium');
+            const subscribeResponse = await API.subscribe(email, phone, 'premium', name);
           
           if (subscribeResponse.success) {
             // Store user data

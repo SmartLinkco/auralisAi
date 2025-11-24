@@ -243,8 +243,8 @@ const API = {
     }
   },
   
-  async subscribe(email, phone, plan) {
-    return await this.call('subscribe', { email, phone, plan });
+  async subscribe(email, phone, plan, name = '') {
+    return await this.call('subscribe', { email, phone, plan, name });
   },
   
   async getSignals(userId, limit = 10) {
