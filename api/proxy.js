@@ -8,7 +8,7 @@ export const config = {
 };
 
 // Your Google Apps Script Web App URL
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbwANUIWi8slPC5MXVGVDxMzLqHm3Zh7ZKuIJf84Ghr_2fUgGZe9Yz_J1f0W3WGWZGiLBQ/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbx3KH_dS3NSIMmsXGXxkevAkk-bQaHX7kG7q2_o_pNPULhmkbTyBiOHDtxfh3uZHy1Iiw/exec';
 
 export default async function handler(req) {
   // Handle CORS preflight
