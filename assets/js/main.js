@@ -4,12 +4,14 @@
  */
 
 // Configuration
-const CONFIG = {
-  apiUrl: '/api/proxy', // Use Vercel proxy to bypass CORS
-  paystackPublicKey: 'pk_test_1e1a90a12cbd41ded7cf2ed2d87a8676e4b38995',
-  premiumPriceGHS: 120,
-  premiumPriceUSD: 20
-};
+if (typeof CONFIG === 'undefined') {
+  var CONFIG = {
+    apiUrl: '/api/proxy', // Use Vercel proxy to bypass CORS
+    paystackPublicKey: 'pk_test_1e1a90a12cbd41ded7cf2ed2d87a8676e4b38995',
+    premiumPriceGHS: 120,
+    premiumPriceUSD: 20
+  };
+}
 
 // ============================================
 // NAVBAR MOBILE TOGGLE

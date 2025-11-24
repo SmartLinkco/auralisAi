@@ -511,47 +511,54 @@ function initiateUpgradePayment(user, modal) {
         }
       ]
     },
-    callback: async (response) => {
-      toast.info('Verifying payment...');
-      
-      try {
-        // Verify payment with backend
-        const verifyResponse = await API.verifyPayment(response.reference);
-        
-        if (verifyResponse.success) {
-          // Process upgrade
-          const upgradeResponse = await API.upgradeToPremium(user.id, response.reference);
-          
-          if (upgradeResponse.success) {
-            // Update local user data
-            Auth.setCurrentUser({
-              ...user,
-              plan: 'premium'
-            });
-            
-            toast.success('🎉 Successfully upgraded to Premium!');
-            
-            // Reload page to show updated UI
-            setTimeout(() => {
-              window.location.reload();
-            }, 2000);
-          } else {
-            toast.error('Payment verified but upgrade failed. Contact support with reference: ' + response.reference);
-          }
-        } else {
-          toast.error('Payment verification failed. Contact support with reference: ' + response.reference);
-        }
-      } catch (error) {
-        console.error('Upgrade error:', error);
-        toast.error('Unable to complete upgrade. Contact support with reference: ' + response.reference);
-      }
+    callback: function(response) {
+      handleUpgradePaymentCallback(response, user);
     },
-    onClose: () => {
+    onClose: function() {
       toast.info('Payment cancelled');
     }
   });
   
   handler.openIframe();
+}
+
+/**
+ * Handle upgrade payment callback
+ */
+async function handleUpgradePaymentCallback(response, user) {
+  toast.info('Verifying payment...');
+  
+  try {
+    // Verify payment with backend
+    const verifyResponse = await API.verifyPayment(response.reference);
+    
+    if (verifyResponse.success) {
+      // Process upgrade
+      const upgradeResponse = await API.upgradeToPremium(user.id, response.reference);
+      
+      if (upgradeResponse.success) {
+        // Update local user data
+        Auth.setCurrentUser({
+          ...user,
+          plan: 'premium'
+        });
+        
+        toast.success('🎉 Successfully upgraded to Premium!');
+        
+        // Reload page to show updated UI
+        setTimeout(() => {
+          window.location.reload();
+        }, 2000);
+      } else {
+        toast.error('Payment verified but upgrade failed. Contact support with reference: ' + response.reference);
+      }
+    } else {
+      toast.error('Payment verification failed. Contact support with reference: ' + response.reference);
+    }
+  } catch (error) {
+    console.error('Upgrade error:', error);
+    toast.error('Unable to complete upgrade. Contact support with reference: ' + response.reference);
+  }
 }
 
 /**
