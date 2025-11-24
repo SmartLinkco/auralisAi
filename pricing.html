@@ -53,10 +53,9 @@
       <!-- Billing Toggle -->
       <div class="flex items-center justify-center gap-3" style="margin-bottom: var(--space-12);">
         <span style="color: var(--text-muted); font-size: var(--text-sm);">Monthly</span>
-        <label style="position: relative; display: inline-block; width: 56px; height: 28px;">
-          <input type="checkbox" id="billingToggle" style="opacity: 0; width: 0; height: 0;">
-          <span style="position: absolute; cursor: pointer; inset: 0; background: var(--bg-elevated); border-radius: var(--radius-full); transition: var(--transition-base);"></span>
-          <span style="position: absolute; cursor: pointer; left: 4px; bottom: 4px; width: 20px; height: 20px; background: var(--color-gold); border-radius: 50%; transition: var(--transition-base);"></span>
+        <label class="toggle-switch">
+          <input type="checkbox" id="billingToggle">
+          <span class="toggle-slider"></span>
         </label>
         <span style="color: var(--text-secondary); font-size: var(--text-sm);">
           Annual 
