@@ -306,7 +306,7 @@
               // Show OTP input section
               otpSection.style.display = 'block';
               emailInput.disabled = true;
-              loginBtn.textContent = 'Verify & Login';
+              loginBtn.textContent = 'Verify & Proceed';
               resendBtn.style.display = 'block';
               
               showToast('Verification code sent to your email!', 'success');
@@ -351,6 +351,9 @@
             const data = await response.json();
 
             if (data.success) {
+              // Debug: Log user data received from backend
+              console.log('Backend verifyOTP response - user data:', data.user);
+              
               // Save user data to localStorage
               Auth.setCurrentUser(data.user);
 
