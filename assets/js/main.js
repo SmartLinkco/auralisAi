@@ -9,6 +9,7 @@ if (typeof CONFIG === 'undefined') {
     apiUrl: '/api/proxy', // Use Vercel proxy to bypass CORS
     paystackPublicKey: 'pk_test_1e1a90a12cbd41ded7cf2ed2d87a8676e4b38995',
     premiumPriceGHS: 120,
+    premiumAnnualGHS: 1152, // 120 * 12 * 0.8; must match PLANS in backend/Code.gs
     premiumPriceUSD: 20
   };
 }
@@ -228,44 +229,80 @@ class Modal {
 
 const API = {
   async call(endpoint, data = {}, method = 'POST') {
+    const body = { ...data };
+    const token = Auth.getToken();
+    if (token) body.sessionToken = token;
+
     try {
-      const response = await fetch(`${CONFIG.apiUrl}?action=${endpoint}`, {
+      const response = await fetch(`${CONFIG.apiUrl}?action=${encodeURIComponent(endpoint)}`, {
         method: method,
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(data)
+        body: JSON.stringify(body)
       });
-      
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
-      
-      return await response.json();
+
+      const result = await response.json();
+
+      // Session expired or revoked: clear it and send the user to log in.
+      if (result && result.code === 'AUTH_REQUIRED') {
+        Auth.clear();
+        if (!/login\.html$/.test(window.location.pathname)) {
+          window.location.href = 'login.html';
+        }
+      }
+
+      return result;
     } catch (error) {
       console.error('API Error:', error);
       throw error;
     }
   },
-  
-  async subscribe(email, phone, plan, name = '') {
-    return await this.call('subscribe', { email, phone, plan, name });
+
+  requestOTP(email) {
+    return this.call('requestOTP', { email });
   },
-  
-  async getSignals(userId, limit = 10, plan = 'free') {
-    return await this.call('getSignals', { userId, limit, plan });
+
+  verifyOTP(email, otp) {
+    return this.call('verifyOTP', { email, otp });
   },
-  
-  async verifyPayment(reference) {
-    return await this.call('verifyPayment', { reference });
+
+  // Premium signups must pass the Paystack reference; the server verifies it.
+  subscribe(email, phone, plan, name = '', paymentReference = '') {
+    return this.call('subscribe', { email, phone, plan, name, paymentReference });
   },
-  
-  async getUserData(userId) {
-    return await this.call('getUserData', { userId });
+
+  // The server decides which signals the user's plan allows.
+  getSignals(limit = 10) {
+    return this.call('getSignals', { limit });
   },
-  
-  async upgradeToPremium(userId, paymentReference) {
-    return await this.call('upgradeToPremium', { userId, paymentReference });
+
+  getUserData() {
+    return this.call('getUserData');
+  },
+
+  upgradeToPremium(paymentReference, phone = '') {
+    return this.call('upgradeToPremium', { paymentReference, phone });
+  },
+
+  cancelSubscription() {
+    return this.call('cancelSubscription');
+  },
+
+  deleteAccount() {
+    return this.call('deleteAccount');
+  },
+
+  logout() {
+    return this.call('logout');
+  },
+
+  enterpriseInquiry(form) {
+    return this.call('enterpriseInquiry', form);
   }
 };
 
@@ -317,28 +354,73 @@ const Auth = {
   getCurrentUser() {
     return Storage.get('user');
   },
-  
+
+  getToken() {
+    return Storage.get('sessionToken');
+  },
+
+  /** Map the backend user shape ({ userId, ... }) to the frontend shape ({ id, ... }). */
+  fromServer(u) {
+    return {
+      id: u.userId,
+      email: u.email,
+      name: u.name,
+      phone: u.phone,
+      plan: u.plan,
+      status: u.status,
+      createdAt: u.createdAt,
+      subscription: u.subscription || null
+    };
+  },
+
+  setSession(token, serverUser) {
+    Storage.set('sessionToken', token);
+    Storage.set('user', this.fromServer(serverUser));
+  },
+
   setCurrentUser(user) {
     Storage.set('user', user);
   },
-  
+
   isAuthenticated() {
-    return !!this.getCurrentUser();
+    // Users saved before sessions existed have no token and must log in again.
+    return !!this.getToken() && !!this.getCurrentUser();
   },
-  
-  logout() {
+
+  clear() {
     Storage.remove('user');
+    Storage.remove('sessionToken');
+  },
+
+  async logout() {
+    try {
+      if (this.getToken()) await API.logout();
+    } catch (e) {
+      // Best effort: the local session is cleared regardless.
+    }
+    this.clear();
     window.location.href = 'index.html';
   },
-  
+
   requireAuth() {
     if (!this.isAuthenticated()) {
-      window.location.href = 'pricing.html';
+      this.clear();
+      window.location.href = 'login.html';
       return false;
     }
     return true;
   }
 };
+
+/** Escape untrusted text (user input, AI output) before inserting it with innerHTML. */
+function escapeHTML(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // ============================================
 // DATE/TIME UTILITIES
@@ -420,20 +502,64 @@ function hideLoading(element) {
 // SIGNAL CARD RENDERER
 // ============================================
 
+function renderTipCard(tip) {
+  // Tips are stored as "Title: insight text"
+  const text = String(tip.insight || '');
+  const sep = text.indexOf(': ');
+  const title = sep > 0 ? text.slice(0, sep) : 'Trading Tip';
+  const body = sep > 0 ? text.slice(sep + 2) : text;
+
+  return `
+    <div class="signal-card">
+      <div class="signal-card-header">
+        <div class="signal-pair">
+          <span class="signal-pair-text">${escapeHTML(title)}</span>
+        </div>
+        <div class="signal-meta">
+          <span class="badge">TRADING TIP</span>
+        </div>
+      </div>
+      <div class="signal-insight">
+        <div class="signal-insight-title">📚 Education</div>
+        <div class="signal-insight-text">${escapeHTML(body)}</div>
+      </div>
+      <div class="signal-footer">
+        <span class="signal-timestamp">${escapeHTML(DateUtils.formatRelativeTime(tip.timestamp))}</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderSignalCard(signal) {
-  const directionClass = signal.direction.toLowerCase();
-  const statusBadge = signal.status === 'live' 
-    ? '<span class="badge badge-live">LIVE</span>'
-    : signal.status === 'closed' && signal.profit > 0
-    ? `<span class="badge badge-profit">CLOSED +${signal.profit} PIPS</span>`
-    : `<span class="badge badge-alert">CLOSED ${signal.profit} PIPS</span>`;
-  
+  if (signal.type === 'tip' || signal.direction === 'TIP') {
+    return renderTipCard(signal);
+  }
+
+  const direction = String(signal.direction || '').toUpperCase();
+  const directionClass = direction === 'SELL' ? 'sell' : 'buy';
+  // Backend field is profitLoss; demo data used profit.
+  const rawPips = signal.profitLoss ?? signal.profit;
+  const pips = Number(rawPips);
+  const hasPips = rawPips !== '' && rawPips != null && !isNaN(pips);
+  const confidence = Math.max(0, Math.min(100, Number(signal.confidence) || 0));
+
+  let statusBadge;
+  if (signal.status === 'live') {
+    statusBadge = '<span class="badge badge-live">LIVE</span>';
+  } else if (signal.status === 'closed' && hasPips) {
+    statusBadge = pips > 0
+      ? `<span class="badge badge-profit">CLOSED +${pips} PIPS</span>`
+      : `<span class="badge badge-alert">CLOSED ${pips} PIPS</span>`;
+  } else {
+    statusBadge = `<span class="badge">${escapeHTML(String(signal.status || 'pending').toUpperCase())}</span>`;
+  }
+
   return `
     <div class="signal-card ${signal.status === 'live' ? 'signal-new' : ''}">
       <div class="signal-card-header">
         <div class="signal-pair">
-          <span class="signal-pair-text">${signal.pair}</span>
-          <span class="signal-direction ${directionClass}">${signal.direction}</span>
+          <span class="signal-pair-text">${escapeHTML(signal.pair)}</span>
+          <span class="signal-direction ${directionClass}">${escapeHTML(direction)}</span>
         </div>
         <div class="signal-meta">
           ${statusBadge}
@@ -443,41 +569,41 @@ function renderSignalCard(signal) {
       <div class="signal-body">
         <div class="signal-detail">
           <span class="signal-detail-label">Entry</span>
-          <span class="signal-detail-value">${signal.entry}</span>
+          <span class="signal-detail-value">${escapeHTML(signal.entry)}</span>
         </div>
         <div class="signal-detail">
           <span class="signal-detail-label">Stop Loss</span>
-          <span class="signal-detail-value">${signal.stopLoss}</span>
+          <span class="signal-detail-value">${escapeHTML(signal.stopLoss)}</span>
         </div>
         <div class="signal-detail">
           <span class="signal-detail-label">Take Profit</span>
-          <span class="signal-detail-value">${signal.takeProfit}</span>
+          <span class="signal-detail-value">${escapeHTML(signal.takeProfit)}</span>
         </div>
         <div class="signal-detail">
           <span class="signal-detail-label">R:R Ratio</span>
-          <span class="signal-detail-value">${signal.riskReward}</span>
+          <span class="signal-detail-value">${escapeHTML(signal.riskReward)}</span>
         </div>
       </div>
       
       <div class="signal-confidence">
         <div class="signal-confidence-text">
           <span>Confidence Score</span>
-          <span class="signal-confidence-value">${signal.confidence}%</span>
+          <span class="signal-confidence-value">${confidence}%</span>
         </div>
         <div class="signal-confidence-bar">
-          <div class="signal-confidence-fill" style="width: ${signal.confidence}%;"></div>
+          <div class="signal-confidence-fill" style="width: ${confidence}%;"></div>
         </div>
       </div>
       
       <div class="signal-insight">
         <div class="signal-insight-title">🤖 AI Market Insight</div>
-        <div class="signal-insight-text">${signal.insight}</div>
+        <div class="signal-insight-text">${escapeHTML(signal.insight)}</div>
       </div>
       
       <div class="signal-footer">
         <span class="signal-timestamp">${DateUtils.formatRelativeTime(signal.timestamp)}</span>
         <div class="signal-actions">
-          <button class="btn btn-ghost btn-sm" onclick="viewSignalDetails('${signal.id}')">Details</button>
+          <button class="btn btn-ghost btn-sm" data-signal-id="${escapeHTML(signal.id)}" onclick="viewSignalDetails(this.dataset.signalId)">Details</button>
         </div>
       </div>
     </div>
@@ -491,6 +617,7 @@ function renderSignalCard(signal) {
 window.showLoading = showLoading;
 window.hideLoading = hideLoading;
 window.renderSignalCard = renderSignalCard;
+window.escapeHTML = escapeHTML;
 
 // Add fade-out animation
 const style = document.createElement('style');

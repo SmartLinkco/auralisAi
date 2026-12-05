@@ -393,9 +393,9 @@
   <script src="assets/js/main.js"></script>
   
   <script>
-    function handleEnterpriseForm(e) {
+    async function handleEnterpriseForm(e) {
       e.preventDefault();
-      
+
       const formData = {
         name: document.getElementById('contactName').value,
         email: document.getElementById('contactEmail').value,
@@ -410,15 +410,20 @@
       const submitBtn = e.target.querySelector('button[type="submit"]');
       showLoading(submitBtn);
       
-      // Simulate API call
-      setTimeout(() => {
+      try {
+        const response = await API.enterpriseInquiry(formData);
+        if (response.success) {
+          toast.success(response.message || 'Thank you! We\'ll contact you within 24 hours.');
+          e.target.reset();
+        } else {
+          toast.error(response.message || 'Could not send your inquiry. Please try again.');
+        }
+      } catch (error) {
+        console.error('Enterprise inquiry error:', error);
+        toast.error('Could not send your inquiry. Please check your connection and try again.');
+      } finally {
         hideLoading(submitBtn);
-        toast.success('Thank you! We\'ll contact you within 24 hours.');
-        e.target.reset();
-        
-        // In production, send email via GAS
-        console.log('Enterprise inquiry:', formData);
-      }, 1500);
+      }
     }
   </script>
   

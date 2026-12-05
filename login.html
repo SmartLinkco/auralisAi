@@ -131,15 +131,17 @@
             </div>
 
             <div class="form-group" id="otpSection" style="display: none;">
-              <label for="otp" class="form-label">Enter 4-Digit OTP</label>
-              <input 
-                type="text" 
-                id="otp" 
-                name="otp" 
-                class="form-input" 
-                placeholder="0000" 
-                maxlength="4"
-                pattern="[0-9]{4}"
+              <label for="otp" class="form-label">Enter 6-Digit Code</label>
+              <input
+                type="text"
+                id="otp"
+                name="otp"
+                class="form-input"
+                placeholder="000000"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                inputmode="numeric"
+                autocomplete="one-time-code"
                 style="font-size: 24px; letter-spacing: 8px; text-align: center; font-weight: 700;"
               >
               <span class="form-error" id="otpError"></span>
@@ -167,7 +169,7 @@
         <!-- Info Box -->
         <div class="alert info-box" style="background: rgba(0, 217, 255, 0.1); border-color: var(--primary);">
           <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted);">
-            🔒 We'll send a 4-digit verification code to your email. No passwords required for simplicity and security.
+            🔒 We'll send a 6-digit verification code to your email. No passwords required for simplicity and security.
           </p>
         </div>
       </div>
@@ -286,17 +288,7 @@
           showLoading(loginBtn);
 
           try {
-            const response = await fetch(`${CONFIG.apiUrl}?action=requestOTP`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                email: email
-              })
-            });
-
-            const data = await response.json();
+            const data = await API.requestOTP(email);
 
             if (data.success) {
               // OTP sent successfully
@@ -329,8 +321,8 @@
           // Step 2: Verify OTP
           const otp = otpInput.value.trim();
 
-          if (!otp || otp.length !== 4) {
-            otpError.textContent = 'Please enter the 4-digit code';
+          if (!/^\d{6}$/.test(otp)) {
+            otpError.textContent = 'Please enter the 6-digit code';
             return;
           }
 
@@ -338,37 +330,11 @@
           showLoading(loginBtn);
 
           try {
-            const response = await fetch(`${CONFIG.apiUrl}?action=verifyOTP`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                email: currentEmail,
-                otp: otp
-              })
-            });
-
-            const data = await response.json();
+            const data = await API.verifyOTP(currentEmail, otp);
 
             if (data.success) {
-              // Debug: Log user data received from backend
-              console.log('Backend verifyOTP response - user data:', data.user);
-              
-              // Transform user object to match frontend expectations
-              // Backend returns 'userId' but frontend expects 'id'
-              const user = {
-                id: data.user.userId,
-                email: data.user.email,
-                name: data.user.name,
-                phone: data.user.phone,
-                plan: data.user.plan,
-                status: data.user.status,
-                createdAt: data.user.createdAt
-              };
-              
-              // Save user data to localStorage
-              Auth.setCurrentUser(user);
+              // Save the session token and user returned by the server
+              Auth.setSession(data.sessionToken, data.user);
 
               // Show success message
               showToast('Login successful! Redirecting...', 'success');
@@ -395,17 +361,7 @@
         showLoading(resendBtn);
 
         try {
-          const response = await fetch(`${CONFIG.apiUrl}?action=requestOTP`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email: currentEmail
-            })
-          });
-
-          const data = await response.json();
+          const data = await API.requestOTP(currentEmail);
 
           if (data.success) {
             showToast('New verification code sent!', 'success');
