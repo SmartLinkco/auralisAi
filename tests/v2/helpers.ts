@@ -33,11 +33,18 @@ export function createTestApp(db: Db) {
     }
   };
   const checkouts: CheckoutRequest[] = [];
-  const paystack: Paystack = {
+  const disabled: Array<{ code: string; token: string }> = [];
+  const paystack: Paystack & { failDisable: boolean } = {
     secretKey: PAYSTACK_TEST_SECRET,
+    planCodes: { monthly: 'PLN_monthly_test', annual: 'PLN_annual_test' },
+    failDisable: false,
     async initialize(req) {
       checkouts.push(req);
       return { authorizationUrl: `https://checkout.paystack.test/${req.reference}`, reference: req.reference };
+    },
+    async disableSubscription(code, token) {
+      if (this.failDisable) throw new Error('paystack down');
+      disabled.push({ code, token });
     }
   };
   const deps: Deps = {
@@ -69,6 +76,8 @@ export function createTestApp(db: Db) {
     mailer,
     outbox,
     checkouts,
+    disabled,
+    paystack,
     call,
     /** POST a Paystack webhook signed like Paystack does (or with a given signature). */
     webhook: (event: unknown, signature?: string) => {

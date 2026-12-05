@@ -106,6 +106,8 @@ export const subscriptions = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     paystackSubscriptionCode: text('paystack_subscription_code').unique(),
+    /** Paystack's per-subscription token, required to cancel it through their API */
+    paystackEmailToken: text('paystack_email_token'),
     createdAt: createdAt(),
     updatedAt: updatedAt()
   },

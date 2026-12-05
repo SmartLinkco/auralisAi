@@ -11,5 +11,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "api/v2", "tests/v2", "drizzle.config.ts", "vitest.config.ts"]
+  "include": ["src", "api/v2", "tests/v2", "scripts", "drizzle.config.ts", "vitest.config.ts"]
 }

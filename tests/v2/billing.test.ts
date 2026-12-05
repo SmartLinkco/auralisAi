@@ -63,6 +63,7 @@ describe('checkout', () => {
       amountMinor: 115_200,
       currency: 'GHS',
       metadata: { userId, billing: 'annual' },
+      planCode: 'PLN_annual_test',
       callbackUrl: 'https://auralis.test/dashboard.html?payment=processing'
     });
   });
@@ -158,7 +159,7 @@ describe('paystack webhook', () => {
   });
 
   it('ignores charges without our metadata or for unknown users', async () => {
-    await t.webhook(charge({ reference: 'X1', userId: 'not-a-uuid' }));
+    await t.webhook(charge({ reference: 'X1', userId: 'not-a-uuid' })); // and no plan code either
     await t.webhook(charge({ reference: 'X2', userId: '00000000-0000-4000-8000-000000000000' }));
     expect(await currentSub()).toBeUndefined();
     const errors = (await db.select().from(schema.webhookEvents)).map(e => e.error).sort();
@@ -170,10 +171,120 @@ describe('paystack webhook', () => {
     expect(await currentSub()).toBeUndefined();
   });
 
-  it('accepts and stores other event types without acting on them', async () => {
+  it('accepts and stores event types it does not handle, without acting on them', async () => {
     const res = await t.webhook({ event: 'transfer.success', data: { id: 9, reference: 'T1' } });
     expect(await res.json()).toMatchObject({ ok: true, ignored: 'transfer.success' });
     const [ev] = await db.select().from(schema.webhookEvents);
     expect(ev!.processedAt).not.toBeNull();
+  });
+});
+
+// ---------- recurring billing (P1-04) ----------
+
+const renewal = (reference: string, over: { email?: string; plan?: string; amount?: number } = {}) => ({
+  event: 'charge.success',
+  data: {
+    id: 7, reference, status: 'success', amount: over.amount ?? 12_000, currency: 'GHS',
+    paid_at: '2026-12-05T12:00:00Z', metadata: '',
+    plan: { plan_code: over.plan ?? 'PLN_monthly_test' },
+    customer: { email: over.email ?? 'KWAME@example.com' }
+  }
+});
+const subCreate = (code = 'SUB_abc') => ({
+  event: 'subscription.create',
+  data: { subscription_code: code, email_token: 'tok_123', status: 'active',
+    plan: { plan_code: 'PLN_monthly_test' }, customer: { email: 'kwame@example.com' } }
+});
+
+describe('recurring subscriptions', () => {
+  it('stores the subscription code and cancel token once Premium is paid', async () => {
+    await t.webhook(charge());
+    expect(await (await t.webhook(subCreate())).json()).toMatchObject({ applied: true });
+    const sub = await currentSub();
+    expect(sub).toMatchObject({ paystackSubscriptionCode: 'SUB_abc', paystackEmailToken: 'tok_123' });
+  });
+
+  it('asks Paystack to retry subscription.create that arrives before the payment', async () => {
+    expect((await t.webhook(subCreate())).status).toBe(500);
+    await t.webhook(charge());
+    const retried = await t.webhook(subCreate());
+    expect(retried.status).toBe(200);
+    expect((await currentSub())!.paystackSubscriptionCode).toBe('SUB_abc');
+  });
+
+  it('extends Premium on a renewal that carries no metadata', async () => {
+    await t.webhook(charge({ reference: 'R1' }));
+    t.advance(29 * DAY);
+    expect(await (await t.webhook(renewal('R2'))).json()).toMatchObject({ applied: true });
+    expect((await currentSub())!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(31 * DAY);
+  });
+
+  it('ignores renewals for plans that are not ours', async () => {
+    await t.webhook(renewal('R9', { plan: 'PLN_someone_else' }));
+    expect(await currentSub()).toBeUndefined();
+  });
+
+  it('stops at an underpaid renewal', async () => {
+    await t.webhook(renewal('R9', { plan: 'PLN_annual_test', amount: 12_000 }));
+    expect(await currentSub()).toBeUndefined();
+  });
+
+  it('marks the subscription cancelled when Paystack stops renewal, keeping access', async () => {
+    const cookie = await login();
+    await t.webhook(charge());
+    await t.webhook(subCreate());
+    await t.webhook({ event: 'subscription.not_renew', data: { subscription_code: 'SUB_abc' } });
+    expect((await currentSub())!.status).toBe('cancelled');
+    expect((await plan(cookie)).plan).toBe('premium');
+    t.advance(31 * DAY); // past the paid period (and the 30-day login, so log in again)
+    expect((await plan(await login())).plan).toBe('free');
+  });
+
+  it('logs failed renewal charges', async () => {
+    await t.webhook(charge());
+    await t.webhook(subCreate());
+    await t.webhook({ event: 'invoice.payment_failed', data: { invoice_code: 'INV_1', subscription: { subscription_code: 'SUB_abc' } } });
+    const actions = (await db.select().from(schema.auditLog)).map(a => a.action);
+    expect(actions).toContain('renewal_failed');
+  });
+
+  it('will not start a second recurring subscription while one is active', async () => {
+    const cookie = await login();
+    await t.webhook(charge());
+    await t.webhook(subCreate());
+    expect((await t.call('/billing/checkout', { body: { billing: 'monthly' }, cookie })).status).toBe(409);
+  });
+});
+
+describe('cancel', () => {
+  it('stops renewal at Paystack and keeps Premium to the end of the period', async () => {
+    const cookie = await login();
+    await t.webhook(charge());
+    await t.webhook(subCreate());
+    const res = await t.call('/billing/cancel', { method: 'POST', cookie });
+    expect(await res.json()).toMatchObject({ ok: true, status: 'cancelled' });
+    expect(t.disabled).toEqual([{ code: 'SUB_abc', token: 'tok_123' }]);
+    expect((await plan(cookie)).plan).toBe('premium');
+  });
+
+  it('stays active if Paystack could not be told, so the user is not charged after "cancelling"', async () => {
+    const cookie = await login();
+    await t.webhook(charge());
+    await t.webhook(subCreate());
+    t.paystack.failDisable = true;
+    expect((await t.call('/billing/cancel', { method: 'POST', cookie })).status).toBe(502);
+    expect((await currentSub())!.status).toBe('active');
+  });
+
+  it('cancels a one-off Premium without calling Paystack', async () => {
+    const cookie = await login();
+    await t.webhook(charge());
+    expect((await t.call('/billing/cancel', { method: 'POST', cookie })).status).toBe(200);
+    expect(t.disabled).toHaveLength(0);
+  });
+
+  it('refuses when there is nothing to cancel', async () => {
+    const cookie = await login();
+    expect((await t.call('/billing/cancel', { method: 'POST', cookie })).status).toBe(400);
   });
 });

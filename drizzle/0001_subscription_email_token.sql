@@ -1,0 +1,1 @@
+ALTER TABLE "subscriptions" ADD COLUMN "paystack_email_token" text;

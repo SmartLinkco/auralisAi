@@ -17,7 +17,10 @@ export function depsFromEnv(): Deps {
     mailer: resendMailer(required('RESEND_API_KEY'), required('RESEND_FROM')),
     limiter: upstashLimiter(required('UPSTASH_REDIS_REST_URL'), required('UPSTASH_REDIS_REST_TOKEN')),
     // Optional until billing goes live: billing routes answer 503 without it.
-    paystack: paystackClient(process.env.PAYSTACK_SECRET_KEY ?? ''),
+    paystack: paystackClient(process.env.PAYSTACK_SECRET_KEY ?? '', {
+      monthly: process.env.PAYSTACK_PLAN_MONTHLY || undefined,
+      annual: process.env.PAYSTACK_PLAN_ANNUAL || undefined
+    }),
     appUrl: process.env.APP_URL?.replace(/\/$/, ''),
     secret: required('SESSION_COOKIE_SECRET'),
     secureCookies: process.env.INSECURE_COOKIES !== '1',
