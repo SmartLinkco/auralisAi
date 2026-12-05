@@ -3,6 +3,7 @@ import { authRoutes } from './auth/routes';
 import { billingRoutes } from './billing/routes';
 import type { Deps } from './deps';
 import { unsubscribeRoutes } from './emails/unsubscribe';
+import { signalRoutes } from './signals/routes';
 
 /**
  * Auralis API v2 (Phase 1). Mounted at /api/v2 on Vercel.
@@ -19,6 +20,7 @@ export function createApp(deps: Deps) {
   app.route('/', auth.routes);
   app.route('/', billingRoutes(deps, auth.requireSession));
   app.route('/', unsubscribeRoutes(deps));
+  app.route('/', signalRoutes(deps));
 
   app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
   app.onError((err, c) => {

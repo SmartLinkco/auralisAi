@@ -1,5 +1,7 @@
 import { paystackClient } from './billing/paystack';
 import { createDb } from './db/client';
+import { gemini } from './signals/gemini';
+import { twelveData } from './signals/marketData';
 import type { Db, Deps } from './deps';
 import { resendMailer } from './services/mailer';
 import { upstashLimiter } from './services/rateLimit';
@@ -22,6 +24,9 @@ export function depsFromEnv(): Deps {
       annual: process.env.PAYSTACK_PLAN_ANNUAL || undefined
     }),
     appUrl: process.env.APP_URL?.replace(/\/$/, ''),
+    marketData: process.env.TWELVE_DATA_API_KEY ? twelveData(process.env.TWELVE_DATA_API_KEY) : undefined,
+    ai: process.env.GEMINI_API_KEY ? gemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || 'gemini-2.5-flash') : undefined,
+    cronSecret: process.env.CRON_SECRET || undefined,
     secret: required('SESSION_COOKIE_SECRET'),
     secureCookies: process.env.INSECURE_COOKIES !== '1',
     now: () => new Date()

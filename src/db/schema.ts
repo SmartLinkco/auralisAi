@@ -181,6 +181,8 @@ export const signals = pgTable(
     title: text('title'),
     insight: text('insight').notNull().default(''),
     generator: text('generator').notNull(), // 'smc', 'gemini_legacy', 'agents_v1', …
+    /** What the signal was based on: setup score, confluence factors, R:R, pips, model, data time */
+    analysis: jsonb('analysis'),
     status: signalStatus('status').notNull(),
     createdAt: createdAt()
   },

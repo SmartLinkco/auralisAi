@@ -1,0 +1,258 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as schema from '../../src/db/schema';
+import type { Db } from '../../src/deps';
+import type { AiProposal, SignalAI } from '../../src/signals/gemini';
+import { buildPrompt } from '../../src/signals/gemini';
+import { runSignalJob } from '../../src/signals/job';
+import { calculatePips, validateTradeLevels } from '../../src/signals/levels';
+import { PAIRS, type MarketData } from '../../src/signals/marketData';
+import {
+  aggregate,
+  analysePair,
+  detectFairValueGaps,
+  detectLiquidity,
+  detectOrderBlocks,
+  premiumDiscount,
+  scoreSetup,
+  type Candle
+} from '../../src/signals/smc';
+import { TIPS } from '../../src/signals/tips';
+import { createTestApp, createTestDb, TABLES } from './helpers';
+
+const H = 3600e3;
+
+/** n hourly candles ending at `end`, newest first; price(i) for i = 0 (oldest) .. n-1 (newest). */
+function series(n: number, end: Date, price: (i: number) => number): Candle[] {
+  const out: Candle[] = [];
+  const last = Math.floor(end.getTime() / H) * H;
+  for (let i = 0; i < n; i++) {
+    const open = price(Math.max(0, i - 1));
+    const close = price(i);
+    out.push({
+      time: new Date(last - (n - 1 - i) * H),
+      open,
+      close,
+      high: Math.max(open, close) + 0.00005,
+      low: Math.min(open, close) - 0.00005
+    });
+  }
+  return out.reverse();
+}
+
+const flat = (n: number, end: Date) => series(n, end, () => 1.1);
+const rising = (n: number, end: Date) => series(n, end, i => 1 + i * 0.0002);
+
+// ---------- pure analysis ----------
+
+describe('SMC analysis on real candles', () => {
+  const end = new Date('2026-12-04T12:00:00Z');
+
+  it('builds H4 and D1 candles from hourly ones, aligned to UTC', () => {
+    const h1 = series(8, new Date('2026-12-04T07:30:00Z'), i => 1 + i); // 00:00..07:00
+    const h4 = aggregate(h1, 4);
+    expect(h4).toHaveLength(2);
+    expect(h4[0]).toMatchObject({ time: new Date('2026-12-04T04:00:00Z'), open: 1 + 3, close: 1 + 7 });
+    expect(h4[1]).toMatchObject({ time: new Date('2026-12-04T00:00:00Z'), open: 1, close: 1 + 3 });
+    expect(h4[0]!.high).toBe(Math.max(...h1.slice(0, 4).map(c => c.high)));
+    expect(aggregate(h1, 24)).toHaveLength(1);
+  });
+
+  it('invents nothing when no zones exist (the old code made up order blocks, gaps and liquidity)', () => {
+    const h1 = flat(300, end);
+    expect(detectOrderBlocks(h1, 1.1)).toEqual({ bullish: [], bearish: [] });
+    expect(detectFairValueGaps(h1, 1.1)).toEqual({ bullish: [], bearish: [] });
+    const liq = detectLiquidity(aggregate(h1, 4));
+    expect(liq.recentSweep).toBeNull();
+    expect(buildPrompt(analysePair('EUR/USD', h1))).toContain('none found near price');
+  });
+
+  it('finds a bullish order block: last bearish candle before a strong bullish one', () => {
+    const t = (h: number) => new Date(end.getTime() - h * H);
+    const base = flat(20, t(3)).map(c => ({ ...c }));
+    const h1: Candle[] = [
+      { time: t(0), open: 1.1, high: 1.1012, low: 1.0999, close: 1.101 }, // strong bullish
+      { time: t(1), open: 1.1002, high: 1.1003, low: 1.0997, close: 1.0998 }, // small bearish = OB
+      ...base
+    ];
+    const obs = detectOrderBlocks(h1, 1.101);
+    expect(obs.bullish[0]).toMatchObject({ low: 1.0997, high: 1.1002 });
+  });
+
+  it('finds a bullish fair value gap near price', () => {
+    const t = (h: number) => new Date(end.getTime() - h * H);
+    const h1: Candle[] = [
+      { time: t(0), open: 1.1012, high: 1.1015, low: 1.1008, close: 1.1013 },
+      { time: t(1), open: 1.0999, high: 1.1012, low: 1.0998, close: 1.1011 },
+      { time: t(2), open: 1.0995, high: 1.1, low: 1.0994, close: 1.0999 },
+      ...flat(20, t(3))
+    ];
+    expect(detectFairValueGaps(h1, 1.1013).bullish[0]).toMatchObject({ low: 1.1, high: 1.1008 });
+  });
+
+  it('reads a steady rise as aligned bullish structure in the premium zone', () => {
+    const a = analysePair('EUR/USD', rising(1200, end));
+    expect(a.h4.trend).toBe('bullish');
+    expect(a.d1.trend).toBe('bullish');
+    expect(a.aligned).toBe(true);
+    expect(premiumDiscount(aggregate(rising(1200, end), 24), a.price)?.zone).toBe('premium');
+    expect(scoreSetup(a)).toBeGreaterThanOrEqual(60);
+  });
+
+  it('computes pips per instrument and R:R from prices', () => {
+    expect(calculatePips('EUR/USD', 1.08, 1.0750)).toBe(50);
+    expect(calculatePips('USD/JPY', 150, 149.5)).toBe(50);
+    expect(validateTradeLevels({ pair: 'eur/usd', direction: 'buy', entry: 1.08, stopLoss: 1.075, takeProfit: 1.095 }).riskReward).toBe('1:3');
+  });
+});
+
+// ---------- the job ----------
+
+let client: PGlite;
+let db: Db;
+let t: ReturnType<typeof createTestApp>;
+
+beforeAll(async () => {
+  const test = await createTestDb();
+  client = test.client;
+  db = test.db as unknown as Db;
+});
+
+let candleSet: (now: Date) => Record<string, Candle[]>;
+let proposal: (price: number) => AiProposal | null;
+let aiCalls: number;
+
+beforeEach(async () => {
+  await client.exec(`truncate ${TABLES} restart identity cascade`);
+  t = createTestApp(db);
+  aiCalls = 0;
+  // EUR/USD trends up; the other pairs are flat
+  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? rising(1200, now) : flat(1200, now)]));
+  proposal = price => ({
+    pair: 'EUR/USD', direction: 'BUY', entry: price, stopLoss: price - 0.002, takeProfit: price + 0.007,
+    confidence: 88, insight: 'Aligned bullish structure; buying the pullback.', smcFactors: ['Bullish Structure', 'Order Block']
+  });
+  const marketData: MarketData = { hourly: async () => candleSet(t.deps.now()) };
+  const ai: SignalAI = {
+    model: 'fake-model',
+    propose: async a => {
+      aiCalls++;
+      return proposal(a.price);
+    }
+  };
+  t.deps.marketData = marketData;
+  t.deps.ai = ai;
+  t.deps.cronSecret = 'cron-test-secret';
+  // subscribers
+  const [premium] = await db.insert(schema.users).values({ email: 'premium@example.com' }).returning();
+  await db.insert(schema.subscriptions).values({
+    userId: premium!.id, plan: 'premium', billing: 'monthly', expiresAt: new Date(t.deps.now().getTime() + 30 * 864e5)
+  });
+  await db.insert(schema.users).values({ email: 'free@example.com' });
+});
+
+const signalRows = () => db.select().from(schema.signals);
+
+describe('signal job', () => {
+  it('publishes a confirmed setup, saves its analysis and emails subscribers', async () => {
+    const r = await runSignalJob(t.deps);
+    expect(r).toMatchObject({ outcome: 'published', pair: 'EUR/USD', direction: 'BUY' });
+    const [s] = await signalRows();
+    expect(s).toMatchObject({ type: 'signal', generator: 'smc', status: 'live' });
+    expect(s!.analysis).toMatchObject({ model: 'fake-model', riskReward: '1:3.5' });
+    expect((s!.analysis as { factors: string[] }).factors).toContain('Structure Aligned');
+    expect(t.outbox.map(m => m.to).sort()).toEqual(['free@example.com', 'premium@example.com']);
+  });
+
+  it('waits 4 hours between signals', async () => {
+    await runSignalJob(t.deps);
+    t.advance(3 * 3600e3);
+    expect(await runSignalJob(t.deps)).toEqual({ outcome: 'recent_signal' });
+  });
+
+  it('runs one job at a time', async () => {
+    const [a, b] = await Promise.all([runSignalJob(t.deps), runSignalJob(t.deps)]);
+    expect([a.outcome, b.outcome]).toContain('locked');
+  });
+
+  it('skips stale data (market closed) and sends one tip that day, not one per run', async () => {
+    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, rising(1200, new Date(now.getTime() - 5 * 3600e3))]));
+    const first = await runSignalJob(t.deps);
+    expect(first).toMatchObject({ outcome: 'market_closed', tip: { title: expect.any(String) } });
+    expect(aiCalls).toBe(0);
+    t.advance(11 * 60e3); // past the 10-minute job lock
+    const second = await runSignalJob(t.deps);
+    expect(second).toMatchObject({ outcome: 'market_closed', tip: null });
+    const rows = await signalRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ type: 'tip', status: 'educational' });
+    expect(TIPS.map(x => x.title)).toContain(rows[0]!.title);
+  });
+
+  it('does not ask the AI when no pair has a setup', async () => {
+    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, flat(1200, now)]));
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'no_setup' });
+    expect(aiCalls).toBe(0);
+  });
+
+  it('records the AI declining', async () => {
+    proposal = () => null;
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'ai_declined' });
+  });
+
+  it('rejects a stop loss on the wrong side', async () => {
+    proposal = price => ({ ...base(price), stopLoss: price + 0.002 });
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/SL < entry < TP/) });
+    expect((await signalRows()).filter(s => s.type === 'signal')).toHaveLength(0);
+  });
+
+  it('rejects an entry far from the live price', async () => {
+    proposal = price => ({ ...base(price), entry: price * 0.99, stopLoss: price * 0.985, takeProfit: price * 1.01 });
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/from price/) });
+  });
+
+  it('rejects a proposal for a different pair than the one analysed', async () => {
+    proposal = price => ({ ...base(price), pair: 'GBP/USD' });
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/asked about EUR\/USD/) });
+  });
+
+  it('rejects low confidence after the re-check', async () => {
+    proposal = price => ({ ...base(price), confidence: 60, smcFactors: [] });
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/below 85/) });
+  });
+
+  it('logs every run', async () => {
+    await runSignalJob(t.deps);
+    const [log] = await db.select().from(schema.auditLog);
+    expect(log).toMatchObject({ action: 'signal_job', details: { outcome: 'published', pair: 'EUR/USD' } });
+  });
+
+  it('reports not_configured without market data or AI', async () => {
+    t.deps.ai = undefined;
+    expect(await runSignalJob(t.deps)).toEqual({ outcome: 'not_configured' });
+  });
+});
+
+const base = (price: number): AiProposal => ({
+  pair: 'EUR/USD', direction: 'BUY', entry: price, stopLoss: price - 0.002, takeProfit: price + 0.007,
+  confidence: 88, insight: 'x', smcFactors: ['Bullish Structure', 'Order Block']
+});
+
+describe('cron endpoint', () => {
+  it('requires the cron secret', async () => {
+    expect((await t.call('/cron/signals')).status).toBe(401);
+    const wrong = await t.app.request('/api/v2/cron/signals', { headers: { Authorization: 'Bearer nope' } });
+    expect(wrong.status).toBe(401);
+    expect(await signalRows()).toHaveLength(0);
+  });
+
+  it('runs the job for the scheduler', async () => {
+    const res = await t.app.request('/api/v2/cron/signals', { headers: { Authorization: 'Bearer cron-test-secret' } });
+    expect(await res.json()).toMatchObject({ ok: true, outcome: 'published' });
+  });
+
+  it('is off until CRON_SECRET is set', async () => {
+    t.deps.cronSecret = undefined;
+    expect((await t.call('/cron/signals')).status).toBe(503);
+  });
+});
