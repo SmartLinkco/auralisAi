@@ -53,6 +53,17 @@ function risingWithBullishOB(n: number, end: Date): Candle[] {
   return c;
 }
 
+/**
+ * A BUY with three things the code can confirm: aligned uptrend, price in discount, entry at a
+ * bullish order block. One long upper wick 10 days back stretches the 20-day range so price sits
+ * in its lower part; trends use closes, so they are unchanged.
+ */
+function buySetup(n: number, end: Date): Candle[] {
+  const c = risingWithBullishOB(n, end);
+  c[240] = { ...c[240]!, high: c[240]!.close + 0.3 };
+  return c;
+}
+
 // ---------- pure analysis ----------
 
 describe('SMC analysis on real candles', () => {
@@ -152,7 +163,7 @@ beforeEach(async () => {
   t.advance(-2 * 864e5); // helper clock is Saturday 12:00 UTC; run on Thursday when the market is open
   aiCalls = 0;
   // EUR/USD trends up; the other pairs are flat
-  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? risingWithBullishOB(H1_CANDLES, now) : flat(H1_CANDLES, now)]));
+  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? buySetup(H1_CANDLES, now) : flat(H1_CANDLES, now)]));
   proposal = price => ({
     pair: 'EUR/USD', direction: 'BUY', entry: price, stopLoss: price - 0.002, takeProfit: price + 0.007,
     confidence: 88, insight: 'Aligned bullish structure; buying the pullback.', smcFactors: ['Bullish Structure', 'Order Block']
@@ -162,7 +173,8 @@ beforeEach(async () => {
     model: 'fake-model',
     propose: async a => {
       aiCalls++;
-      return proposal(a.price);
+      // enter at the top of the bullish order block, as the rules ask
+      return proposal(a.orderBlocks.bullish[0]?.high ?? a.price);
     }
   };
   t.deps.marketData = marketData;
@@ -295,8 +307,24 @@ describe('signal job', () => {
   });
 
   it('rejects low confidence after the re-check', async () => {
-    proposal = price => ({ ...base(price), confidence: 60, smcFactors: [] });
+    proposal = price => ({ ...base(price), confidence: 40, smcFactors: [] });
     expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/below 85/) });
+  });
+
+  it('never shows more than 95% confidence, keeping the raw figure for audit', async () => {
+    proposal = price => ({ ...base(price), confidence: 99 });
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'published', confidence: 95 });
+    const [s] = await signalRows();
+    expect(s!.confidence).toBe(95);
+    expect(s!.analysis).toMatchObject({ rawConfidence: 100, factors: ['Structure Aligned', 'Discount Zone', 'At Order Block'] });
+  });
+
+  it("counts only factors the code verified, not the AI's own list", async () => {
+    // same uptrend but price in premium: only "Structure Aligned" and "At Order Block" verify
+    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? risingWithBullishOB(H1_CANDLES, now) : flat(H1_CANDLES, now)]));
+    proposal = price => ({ ...base(price), confidence: 95, smcFactors: ['Liquidity Sweep', 'Discount Zone', 'FVG', 'Momentum'] });
+    const r = await runSignalJob(t.deps);
+    expect(r).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/2 verified factors \(Structure Aligned, At Order Block\)/) });
   });
 
   it('logs every run', async () => {

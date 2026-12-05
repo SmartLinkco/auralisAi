@@ -40,7 +40,11 @@ export type JobResult =
       stopLoss: number;
       takeProfit: number;
       riskReward: string;
+      /** verified in code */
       factors: string[];
+      /** the AI's own reasons, for reference only */
+      aiFactors: string[];
+      rawConfidence: number;
       insight: string;
       scores: Record<string, number>;
     }
@@ -135,11 +139,13 @@ export async function runSignalJob(
         direction: levels.direction,
         entry: levels.entry,
         ratio: levels.ratio,
-        confidence: Number(proposal.confidence) || 0,
-        factors: Array.isArray(proposal.smcFactors) ? proposal.smcFactors.map(String).slice(0, 10) : []
+        confidence: Number(proposal.confidence) || 0
       });
+      const aiFactors = Array.isArray(proposal.smcFactors) ? proposal.smcFactors.map(String).slice(0, 10) : [];
       if (!check.validated) {
-        throw new RejectedSignal(`confidence ${check.confidence} with ${check.factors.length} factors is below 85 / 3`);
+        throw new RejectedSignal(
+          `confidence ${check.rawConfidence} with ${check.factors.length} verified factors (${check.factors.join(', ') || 'none'}) is below 85 / 3`
+        );
       }
 
       if (dryRun) {
@@ -153,6 +159,8 @@ export async function runSignalJob(
           takeProfit: levels.takeProfit,
           riskReward: levels.riskReward,
           factors: check.factors,
+          aiFactors,
+          rawConfidence: check.rawConfidence,
           insight: String(proposal.insight ?? ''),
           scores
         };
@@ -177,6 +185,8 @@ export async function runSignalJob(
             price: best.price,
             setupScore: scores[best.pair],
             factors: check.factors,
+            aiFactors,
+            rawConfidence: check.rawConfidence,
             riskReward: levels.riskReward,
             stopLossPips: levels.stopLossPips,
             takeProfitPips: levels.takeProfitPips,

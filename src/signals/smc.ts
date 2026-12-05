@@ -261,12 +261,20 @@ export function scoreSetup(a: PairAnalysis) {
  * Confidence adjustment, ported from validateSMCSignal: starts from the AI's confidence and
  * adds or removes points for confluence actually present in the data.
  */
+/** Highest confidence shown to subscribers: no trade is certain (owner decision 2026-12-05). */
+export const MAX_SHOWN_CONFIDENCE = 95;
+
+/**
+ * Only factors checked here, against the data, count toward the 3-factor minimum (owner decision
+ * 2026-12-05). The AI's own list is not trusted: in testing it gave "SSL swept" as a reason to
+ * SELL, though a sell-side sweep supports a BUY under the rules.
+ */
 export function confirmSetup(
   a: PairAnalysis,
-  s: { direction: 'BUY' | 'SELL'; entry: number; ratio: number; confidence: number; factors: string[] }
+  s: { direction: 'BUY' | 'SELL'; entry: number; ratio: number; confidence: number }
 ) {
   let confidence = s.confidence || 70;
-  const factors = [...s.factors];
+  const factors: string[] = [];
   const add = (f: string) => {
     if (!factors.includes(f)) factors.push(f);
   };
@@ -293,6 +301,13 @@ export function confirmSetup(
     add('At Order Block');
   }
   confidence += s.ratio >= 3 ? 5 : -5;
-  confidence = Math.round(Math.max(0, Math.min(100, confidence)));
-  return { confidence, factors, validated: confidence >= 85 && factors.length >= 3 };
+  const raw = Math.round(Math.max(0, Math.min(100, confidence)));
+  return {
+    /** what subscribers see */
+    confidence: Math.min(raw, MAX_SHOWN_CONFIDENCE),
+    rawConfidence: raw,
+    /** verified in code only */
+    factors,
+    validated: raw >= 85 && factors.length >= 3
+  };
 }
