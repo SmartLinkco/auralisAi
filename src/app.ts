@@ -1,23 +1,25 @@
 import { Hono } from 'hono';
+import { authRoutes } from './auth/routes';
+import type { Deps } from './deps';
 
 /**
  * Auralis API v2 (Phase 1). Mounted at /api/v2 on Vercel.
- * Routes are added per work item: auth (P1-03), billing webhooks (P1-05), signals, …
+ * Dependencies are passed in so tests can use PGlite, a fake mailer and an in-memory limiter.
  */
-export const app = new Hono().basePath('/api/v2');
+export function createApp(deps: Deps) {
+  const app = new Hono().basePath('/api/v2');
 
-app.get('/health', c =>
-  c.json({
-    ok: true,
-    service: 'auralis-api',
-    version: 'v2',
-    time: new Date().toISOString()
-  })
-);
+  app.get('/health', c =>
+    c.json({ ok: true, service: 'auralis-api', version: 'v2', time: new Date().toISOString() })
+  );
 
-app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
+  app.route('/', authRoutes(deps).routes);
 
-app.onError((err, c) => {
-  console.error('Unhandled API error', err);
-  return c.json({ ok: false, error: 'internal_error' }, 500);
-});
+  app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
+  app.onError((err, c) => {
+    console.error('Unhandled API error', err);
+    return c.json({ ok: false, error: 'internal_error' }, 500);
+  });
+
+  return app;
+}

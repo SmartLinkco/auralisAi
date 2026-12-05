@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest';
-import { app } from '../../src/app';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../../src/deps';
+import { createTestApp, createTestDb } from './helpers';
+
+let t: ReturnType<typeof createTestApp>;
+
+beforeAll(async () => {
+  const { db } = await createTestDb();
+  t = createTestApp(db as unknown as Db);
+});
 
 describe('api v2', () => {
   it('reports health', async () => {
-    const res = await app.request('/api/v2/health');
+    const res = await t.call('/health');
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; version: string };
     expect(body.ok).toBe(true);
@@ -11,7 +19,7 @@ describe('api v2', () => {
   });
 
   it('returns JSON 404 for unknown routes', async () => {
-    const res = await app.request('/api/v2/nope');
+    const res = await t.call('/nope');
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ ok: false, error: 'not_found' });
   });
