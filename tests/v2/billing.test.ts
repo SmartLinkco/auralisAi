@@ -1,0 +1,179 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as schema from '../../src/db/schema';
+import type { Db } from '../../src/deps';
+import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers';
+
+let client: PGlite;
+let db: Db;
+let t: ReturnType<typeof createTestApp>;
+let userId: string;
+const DAY = 864e5;
+
+beforeAll(async () => {
+  const test = await createTestDb();
+  client = test.client;
+  db = test.db as unknown as Db;
+});
+
+beforeEach(async () => {
+  await client.exec(`truncate ${TABLES} restart identity cascade`);
+  const [u] = await db.insert(schema.users).values({ email: 'kwame@example.com', name: 'Kwame' }).returning();
+  userId = u!.id;
+  t = createTestApp(db);
+});
+
+async function login() {
+  await t.call('/auth/request-code', { body: { email: 'kwame@example.com' } });
+  const res = await t.call('/auth/verify-code', { body: { email: 'kwame@example.com', code: t.lastCode() } });
+  return sessionCookie(res)!;
+}
+
+const charge = (over: Partial<{ reference: string; amount: number; currency: string; billing: string; userId: string; status: string }> = {}) => ({
+  event: 'charge.success',
+  data: {
+    id: 1,
+    reference: over.reference ?? 'AUR_ref_1',
+    status: over.status ?? 'success',
+    amount: over.amount ?? 12_000,
+    currency: over.currency ?? 'GHS',
+    paid_at: '2026-12-05T12:00:00Z',
+    customer: { email: 'kwame@example.com' },
+    metadata: { userId: over.userId ?? userId, billing: over.billing ?? 'monthly' }
+  }
+});
+
+const plan = async (cookie: string) => ((await (await t.call('/me', { cookie })).json()) as { plan: string; subscription: { expiresAt: string } | null });
+const currentSub = async () =>
+  (await db.select().from(schema.subscriptions)).find(s => s.status === 'active' || s.status === 'cancelled');
+
+describe('checkout', () => {
+  it('requires login', async () => {
+    expect((await t.call('/billing/checkout', { body: { billing: 'monthly' } })).status).toBe(401);
+  });
+
+  it('charges the server price, not anything the browser sends', async () => {
+    const cookie = await login();
+    const res = await t.call('/billing/checkout', { body: { billing: 'annual', amount: 1 }, cookie });
+    const body = (await res.json()) as { authorizationUrl: string; reference: string };
+    expect(res.status).toBe(200);
+    expect(body.authorizationUrl).toContain(body.reference);
+    expect(t.checkouts[0]).toMatchObject({
+      email: 'kwame@example.com',
+      amountMinor: 115_200,
+      currency: 'GHS',
+      metadata: { userId, billing: 'annual' },
+      callbackUrl: 'https://auralis.test/dashboard.html?payment=processing'
+    });
+  });
+
+  it('rejects unknown plans', async () => {
+    const cookie = await login();
+    expect((await t.call('/billing/checkout', { body: { billing: 'lifetime' }, cookie })).status).toBe(400);
+  });
+});
+
+describe('paystack webhook', () => {
+  it('rejects unsigned and wrongly signed events without storing them', async () => {
+    expect((await t.webhook(charge(), '')).status).toBe(401);
+    expect((await t.webhook(charge(), 'ab'.repeat(64))).status).toBe(401);
+    expect(await db.select().from(schema.webhookEvents)).toHaveLength(0);
+    expect(await currentSub()).toBeUndefined();
+  });
+
+  it('grants 30 days of Premium for a monthly payment', async () => {
+    const cookie = await login();
+    const res = await t.webhook(charge());
+    expect(await res.json()).toMatchObject({ ok: true, applied: true });
+    const me = await plan(cookie);
+    expect(me.plan).toBe('premium');
+    expect(new Date(me.subscription!.expiresAt).getTime() - t.deps.now().getTime()).toBe(30 * DAY);
+    const [payment] = await db.select().from(schema.payments);
+    expect(payment).toMatchObject({ reference: 'AUR_ref_1', amountMinor: 12_000, currency: 'GHS', userId });
+  });
+
+  it('grants 365 days for an annual payment', async () => {
+    await t.webhook(charge({ billing: 'annual', amount: 115_200 }));
+    const sub = await currentSub();
+    expect(sub!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(365 * DAY);
+  });
+
+  it('processes a redelivered event only once', async () => {
+    await t.webhook(charge());
+    const again = await t.webhook(charge());
+    expect(await again.json()).toMatchObject({ ok: true, duplicate: true });
+    const sub = await currentSub();
+    expect(sub!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(30 * DAY);
+    expect(await db.select().from(schema.payments)).toHaveLength(1);
+  });
+
+  it('never extends twice for the same payment reference, even under a different event', async () => {
+    await t.webhook(charge());
+    // Get past the event-level dedupe, so only the payment-reference gate is left to stop it.
+    await client.exec(`delete from webhook_events`);
+    await t.webhook({ ...charge(), data: { ...charge().data, id: 2 } });
+    const sub = await currentSub();
+    expect(sub!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(30 * DAY);
+  });
+
+  it('adds a renewal on top of the time still remaining', async () => {
+    await t.webhook(charge({ reference: 'R1' }));
+    t.advance(10 * DAY);
+    await t.webhook(charge({ reference: 'R2' }));
+    const sub = await currentSub();
+    // 20 days left + 30 new
+    expect(sub!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(50 * DAY);
+    expect((await db.select().from(schema.subscriptions)).filter(s => s.status !== 'expired')).toHaveLength(1);
+  });
+
+  it('starts a fresh period after Premium has lapsed, keeping the old one as history', async () => {
+    await t.webhook(charge({ reference: 'R1' }));
+    t.advance(40 * DAY);
+    await t.webhook(charge({ reference: 'R2' }));
+    const subs = await db.select().from(schema.subscriptions);
+    expect(subs.map(s => s.status).sort()).toEqual(['active', 'expired']);
+    expect((await currentSub())!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(30 * DAY);
+  });
+
+  it('upgrades a free subscription', async () => {
+    await db.insert(schema.subscriptions).values({ userId, plan: 'free' });
+    await t.webhook(charge());
+    expect((await currentSub())!.plan).toBe('premium');
+  });
+
+  it('records but does not reward an underpayment', async () => {
+    const res = await t.webhook(charge({ billing: 'annual', amount: 12_000 }));
+    expect(await res.json()).toMatchObject({ applied: false });
+    expect(await currentSub()).toBeUndefined();
+    expect(await db.select().from(schema.payments)).toHaveLength(1);
+    const [ev] = await db.select().from(schema.webhookEvents);
+    expect(ev!.error).toBe('amount_too_low');
+  });
+
+  it('does not reward a payment in another currency', async () => {
+    await t.webhook(charge({ currency: 'NGN' }));
+    expect(await currentSub()).toBeUndefined();
+    const [ev] = await db.select().from(schema.webhookEvents);
+    expect(ev!.error).toBe('wrong_currency');
+  });
+
+  it('ignores charges without our metadata or for unknown users', async () => {
+    await t.webhook(charge({ reference: 'X1', userId: 'not-a-uuid' }));
+    await t.webhook(charge({ reference: 'X2', userId: '00000000-0000-4000-8000-000000000000' }));
+    expect(await currentSub()).toBeUndefined();
+    const errors = (await db.select().from(schema.webhookEvents)).map(e => e.error).sort();
+    expect(errors).toEqual(['missing_metadata', 'unknown_user']);
+  });
+
+  it('ignores charges whose status is not success', async () => {
+    await t.webhook(charge({ status: 'failed' }));
+    expect(await currentSub()).toBeUndefined();
+  });
+
+  it('accepts and stores other event types without acting on them', async () => {
+    const res = await t.webhook({ event: 'transfer.success', data: { id: 9, reference: 'T1' } });
+    expect(await res.json()).toMatchObject({ ok: true, ignored: 'transfer.success' });
+    const [ev] = await db.select().from(schema.webhookEvents);
+    expect(ev!.processedAt).not.toBeNull();
+  });
+});

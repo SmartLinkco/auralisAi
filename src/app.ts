@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { authRoutes } from './auth/routes';
+import { billingRoutes } from './billing/routes';
 import type { Deps } from './deps';
 
 /**
@@ -13,7 +14,9 @@ export function createApp(deps: Deps) {
     c.json({ ok: true, service: 'auralis-api', version: 'v2', time: new Date().toISOString() })
   );
 
-  app.route('/', authRoutes(deps).routes);
+  const auth = authRoutes(deps);
+  app.route('/', auth.routes);
+  app.route('/', billingRoutes(deps, auth.requireSession));
 
   app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
   app.onError((err, c) => {

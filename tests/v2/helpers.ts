@@ -1,11 +1,15 @@
+import { createHmac } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { createApp } from '../../src/app';
+import type { CheckoutRequest, Paystack } from '../../src/billing/paystack';
 import * as schema from '../../src/db/schema';
 import type { Db, Deps } from '../../src/deps';
 import type { Mail, Mailer } from '../../src/services/mailer';
 import { memoryLimiter } from '../../src/services/rateLimit';
+
+export const PAYSTACK_TEST_SECRET = 'sk_test_fake_for_tests';
 
 export const TABLES =
   'users, sessions, otp_codes, subscriptions, payments, webhook_events, signals, signal_outcomes, signal_deliveries, audit_log, api_keys';
@@ -28,10 +32,20 @@ export function createTestApp(db: Db) {
       outbox.push(mail);
     }
   };
+  const checkouts: CheckoutRequest[] = [];
+  const paystack: Paystack = {
+    secretKey: PAYSTACK_TEST_SECRET,
+    async initialize(req) {
+      checkouts.push(req);
+      return { authorizationUrl: `https://checkout.paystack.test/${req.reference}`, reference: req.reference };
+    }
+  };
   const deps: Deps = {
     db,
     mailer,
     limiter: memoryLimiter(() => time),
+    paystack,
+    appUrl: 'https://auralis.test',
     secret: 'test-secret',
     secureCookies: true,
     now: () => new Date(time)
@@ -54,7 +68,20 @@ export function createTestApp(db: Db) {
     deps,
     mailer,
     outbox,
+    checkouts,
     call,
+    /** POST a Paystack webhook signed like Paystack does (or with a given signature). */
+    webhook: (event: unknown, signature?: string) => {
+      const raw = JSON.stringify(event);
+      return app.request('/api/v2/webhooks/paystack', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-paystack-signature': signature ?? createHmac('sha512', PAYSTACK_TEST_SECRET).update(raw).digest('hex')
+        },
+        body: raw
+      });
+    },
     advance: (ms: number) => {
       time += ms;
     },

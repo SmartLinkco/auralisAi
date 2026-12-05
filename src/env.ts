@@ -1,3 +1,4 @@
+import { paystackClient } from './billing/paystack';
 import { createDb } from './db/client';
 import type { Db, Deps } from './deps';
 import { resendMailer } from './services/mailer';
@@ -15,6 +16,9 @@ export function depsFromEnv(): Deps {
     db: createDb(required('DATABASE_URL')) as unknown as Db,
     mailer: resendMailer(required('RESEND_API_KEY'), required('RESEND_FROM')),
     limiter: upstashLimiter(required('UPSTASH_REDIS_REST_URL'), required('UPSTASH_REDIS_REST_TOKEN')),
+    // Optional until billing goes live: billing routes answer 503 without it.
+    paystack: paystackClient(process.env.PAYSTACK_SECRET_KEY ?? ''),
+    appUrl: process.env.APP_URL?.replace(/\/$/, ''),
     secret: required('SESSION_COOKIE_SECRET'),
     secureCookies: process.env.INSECURE_COOKIES !== '1',
     now: () => new Date()
