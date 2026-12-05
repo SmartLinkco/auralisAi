@@ -1,5 +1,5 @@
 import { fetchWithRetry } from '../lib/retry';
-import type { PairAnalysis, Zone } from './smc';
+import { qualifyingDirection, type PairAnalysis, type Zone } from './smc';
 
 /** What the model proposes. Every number is checked afterwards; nothing here is trusted. */
 export interface AiProposal {
@@ -53,14 +53,27 @@ ${a.pd ? `- Zone: ${a.pd.zone.toUpperCase()}, price at ${a.pd.position}% of rang
 Current price: ${f(a.price)}`;
 }
 
+/**
+ * The rule checks the code has already done exactly (structure alignment, equilibrium, location).
+ * Stating them as settled stops the model re-deriving them loosely (in testing it rejected a SELL
+ * "for being in discount" although price was at a bearish order block, which the rules allow).
+ */
+function directionLine(a: PairAnalysis) {
+  const q = qualifyingDirection(a);
+  if (!q.direction) return `PRE-CHECK (done in code): no direction qualifies (${q.reason}). Answer NONE.`;
+  return `PRE-CHECK (done in code, already verified, do not re-judge): H4 and D1 aligned, price not at equilibrium, and the ${q.direction} location rule is met (${q.reason}). Only a ${q.direction} can qualify. Your job: judge the remaining confluence and build the trade (entry, stop, target) under rules 3 and 5, or answer NONE if it does not meet them.`;
+}
+
 export function buildPrompt(a: PairAnalysis) {
   return `You are an expert Smart Money Concepts (SMC) trader. Decide whether there is ONE high-probability trade on ${a.pair} right now, using only the analysis below.
 
 ${describeSetup(a)}
 
+${directionLine(a)}
+
 SMC TRADING RULES:
-1. BUY only if ALL hold: price in DISCOUNT or at a bullish order block; bullish H4/D1 structure (aligned is best); a sell-side liquidity sweep is strong confirmation; entry at the order block, stop below the order block or liquidity; take profit at the next liquidity level or gap.
-2. SELL only if ALL hold: price in PREMIUM or at a bearish order block; bearish H4/D1 structure (aligned is best); a buy-side liquidity sweep is strong confirmation; entry at the order block, stop above the order block or liquidity; take profit at the next liquidity level or gap.
+1. BUY only if ALL hold: location is right, meaning price is in DISCOUNT or at a bullish order block (within 0.1%; either one is enough, a bullish order block at price qualifies even outside discount); bullish H4/D1 structure (aligned is best); a sell-side liquidity sweep is strong confirmation; entry at the order block, stop below the order block or liquidity; take profit at the next liquidity level or gap.
+2. SELL only if ALL hold: location is right, meaning price is in PREMIUM or at a bearish order block (within 0.1%; either one is enough, a bearish order block at price qualifies even outside premium); bearish H4/D1 structure (aligned is best); a buy-side liquidity sweep is strong confirmation; entry at the order block, stop above the order block or liquidity; take profit at the next liquidity level or gap.
 3. Risk: reward at least 3 times the risk; confidence must be 85 or more; the stop must be beyond the order block AND the liquidity level.
 4. Answer direction "NONE" if: H4 and D1 are not aligned, price is near equilibrium (45-55%), there is no clear order block, reward is under 3 times risk, or confidence is under 85.
 5. Entry must be within 0.3% of the current price. Use only levels from the analysis; do not invent levels.

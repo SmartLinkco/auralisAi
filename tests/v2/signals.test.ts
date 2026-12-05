@@ -14,6 +14,7 @@ import {
   detectLiquidity,
   detectOrderBlocks,
   premiumDiscount,
+  qualifyingDirection,
   scoreSetup,
   type Candle
 } from '../../src/signals/smc';
@@ -42,6 +43,15 @@ function series(n: number, end: Date, price: (i: number) => number): Candle[] {
 
 const flat = (n: number, end: Date) => series(n, end, () => 1.1);
 const rising = (n: number, end: Date) => series(n, end, i => 1 + i * 0.0002);
+
+/** An uptrend whose last two candles form a bullish order block at price: a BUY the rules allow. */
+function risingWithBullishOB(n: number, end: Date): Candle[] {
+  const c = rising(n, end);
+  const p = c[2]!.close;
+  c[1] = { ...c[1]!, open: p, close: p - 0.0001, high: p + 0.00005, low: p - 0.00015 }; // small bearish
+  c[0] = { ...c[0]!, open: p - 0.0001, close: p + 0.0006, high: p + 0.00065, low: p - 0.00015 }; // strong bullish
+  return c;
+}
 
 // ---------- pure analysis ----------
 
@@ -90,13 +100,27 @@ describe('SMC analysis on real candles', () => {
     expect(detectFairValueGaps(h1, 1.1013).bullish[0]).toMatchObject({ low: 1.1, high: 1.1008 });
   });
 
-  it('reads a steady rise as aligned bullish structure in the premium zone', () => {
+  it('does not qualify a buy at the top of the range (premium) without an order block', () => {
     const a = analysePair('EUR/USD', rising(H1_CANDLES, end).filter(c => !isForexClosed(c.time)));
     expect(a.h4.trend).toBe('bullish');
     expect(a.d1.trend).toBe('bullish');
     expect(a.aligned).toBe(true);
     expect(premiumDiscount(aggregate(rising(H1_CANDLES, end), 24), a.price)?.zone).toBe('premium');
+    expect(qualifyingDirection(a)).toMatchObject({ direction: null, reason: expect.stringMatching(/premium/) });
+    expect(scoreSetup(a)).toBe(0);
+  });
+
+  it('qualifies a buy in an uptrend at a bullish order block, and says so in the prompt', () => {
+    const a = analysePair('EUR/USD', risingWithBullishOB(H1_CANDLES, end).filter(c => !isForexClosed(c.time)));
+    expect(qualifyingDirection(a)).toMatchObject({ direction: 'BUY', reason: expect.stringMatching(/order block/) });
     expect(scoreSetup(a)).toBeGreaterThanOrEqual(60);
+    expect(buildPrompt(a)).toContain('Only a BUY can qualify');
+  });
+
+  it('does not qualify mixed timeframes or equilibrium', () => {
+    const base = analysePair('EUR/USD', risingWithBullishOB(H1_CANDLES, end));
+    expect(qualifyingDirection({ ...base, aligned: false }).direction).toBeNull();
+    expect(qualifyingDirection({ ...base, pd: { ...base.pd!, position: 50 } }).direction).toBeNull();
   });
 
   it('computes pips per instrument and R:R from prices', () => {
@@ -128,7 +152,7 @@ beforeEach(async () => {
   t.advance(-2 * 864e5); // helper clock is Saturday 12:00 UTC; run on Thursday when the market is open
   aiCalls = 0;
   // EUR/USD trends up; the other pairs are flat
-  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? rising(H1_CANDLES, now) : flat(H1_CANDLES, now)]));
+  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? risingWithBullishOB(H1_CANDLES, now) : flat(H1_CANDLES, now)]));
   proposal = price => ({
     pair: 'EUR/USD', direction: 'BUY', entry: price, stopLoss: price - 0.002, takeProfit: price + 0.007,
     confidence: 88, insight: 'Aligned bullish structure; buying the pullback.', smcFactors: ['Bullish Structure', 'Order Block']
@@ -199,7 +223,7 @@ describe('signal job', () => {
 
   it('leaves weekend quotes out of the analysis', async () => {
     // Weekend candles carry an absurd price; if any reached the analysis, the D1 range would show it.
-    const raw = rising(H1_CANDLES, t.deps.now()).map(c =>
+    const raw = risingWithBullishOB(H1_CANDLES, t.deps.now()).map(c =>
       isForexClosed(c.time) ? { ...c, open: 5, high: 5, low: 5, close: 5 } : c
     );
     expect(raw.some(c => c.high === 5)).toBe(true);
@@ -253,6 +277,11 @@ describe('signal job', () => {
     proposal = price => ({ ...base(price), stopLoss: price + 0.002 });
     expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/SL < entry < TP/) });
     expect((await signalRows()).filter(s => s.type === 'signal')).toHaveLength(0);
+  });
+
+  it('rejects a trade against the qualifying direction', async () => {
+    proposal = price => ({ ...base(price), direction: 'SELL', stopLoss: price + 0.002, takeProfit: price - 0.007 });
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'rejected', reason: expect.stringMatching(/only BUY qualifies/) });
   });
 
   it('rejects an entry far from the live price', async () => {

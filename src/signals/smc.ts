@@ -214,10 +214,41 @@ export function analysePair(pair: string, h1: Candle[]): PairAnalysis {
   };
 }
 
-/** Setup score, ported from analyzeMarketWithSMC. The best pair needs at least MIN_SETUP_SCORE. */
+/**
+ * The only direction the SMC rules (as given to the model) could accept for this pair, or null with
+ * the reason. Checked BEFORE asking the AI, so pairs the rules would reject are never sent:
+ *  - H4 and D1 trends must agree, and not be ranging
+ *  - price must not sit at equilibrium (45-55% of the 20-day range)
+ *  - BUY needs price in discount OR at a bullish order block (within AT_ZONE of it);
+ *    SELL needs price in premium OR at a bearish order block
+ */
+export const AT_ZONE = 0.001;
+const isAt = (price: number, zones: Zone[]) =>
+  zones.some(z => price >= z.low * (1 - AT_ZONE) && price <= z.high * (1 + AT_ZONE));
+
+export function qualifyingDirection(a: PairAnalysis): { direction: 'BUY' | 'SELL'; reason: string } | { direction: null; reason: string } {
+  if (!a.aligned) return { direction: null, reason: `H4 ${a.h4.trend} vs D1 ${a.d1.trend}` };
+  if (a.h4.trend === 'ranging') return { direction: null, reason: 'no trend' };
+  if (a.pd && a.pd.position >= 45 && a.pd.position <= 55) return { direction: null, reason: 'price at equilibrium' };
+  if (a.h4.trend === 'bullish') {
+    if (a.pd?.zone === 'discount') return { direction: 'BUY', reason: 'bullish, price in discount' };
+    if (isAt(a.price, a.orderBlocks.bullish)) return { direction: 'BUY', reason: 'bullish, at a bullish order block' };
+    return { direction: null, reason: `bullish but price in ${a.pd?.zone ?? 'unknown zone'} with no bullish order block` };
+  }
+  if (a.pd?.zone === 'premium') return { direction: 'SELL', reason: 'bearish, price in premium' };
+  if (isAt(a.price, a.orderBlocks.bearish)) return { direction: 'SELL', reason: 'bearish, at a bearish order block' };
+  return { direction: null, reason: `bearish but price in ${a.pd?.zone ?? 'unknown zone'} with no bearish order block` };
+}
+
+/**
+ * Setup score, ported from analyzeMarketWithSMC. The best pair needs at least MIN_SETUP_SCORE.
+ * A pair with no qualifying direction scores 0 (owner decision 2026-12-05: only ask the AI about
+ * setups the rules could accept).
+ */
 export const MIN_SETUP_SCORE = 60;
 
 export function scoreSetup(a: PairAnalysis) {
+  if (!qualifyingDirection(a).direction) return 0;
   let score = a.strength * 0.5;
   if (a.aligned) score += 20;
   if (a.liquidity.recentSweep) score += 15;

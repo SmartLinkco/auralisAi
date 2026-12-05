@@ -4,7 +4,8 @@
  *  1. one run at a time; at most one SMC signal per 4 hours (as in Apps Script)
  *  2. not while forex is closed (Fri 21:00 - Sun 22:00 UTC); real hourly candles for 8 pairs
  *     from Twelve Data, weekend quotes removed; pairs whose data is over 3 hours old are skipped
- *  3. SMC analysis per pair, best setup must score >= 60
+ *  3. SMC analysis per pair; only setups with a direction the rules allow are scored (see
+ *     qualifyingDirection), and the best must score >= 60
  *  4. Gemini proposes a trade (or declines)
  *  5. the proposal must be for that pair, have valid SL/TP with R:R >= 1, enter within 0.3% of
  *     the live price, and reach 85 confidence with 3+ confluence factors after re-checking
@@ -19,7 +20,7 @@ import type { Deps } from '../deps';
 import { deliverSignal, type DeliveryResult } from '../emails/deliverSignal';
 import { RejectedSignal, validateTradeLevels } from './levels';
 import { isForexClosed, PAIRS } from './marketData';
-import { analysePair, confirmSetup, MIN_SETUP_SCORE, scoreSetup, type PairAnalysis } from './smc';
+import { analysePair, confirmSetup, MIN_SETUP_SCORE, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc';
 import { TIPS } from './tips';
 
 export const SIGNAL_GAP_HOURS = 4;
@@ -122,6 +123,10 @@ export async function runSignalJob(
         throw new RejectedSignal(`asked about ${best.pair}, got ${proposal.pair}`);
       }
       const levels = validateTradeLevels(proposal);
+      const allowed = qualifyingDirection(best).direction;
+      if (levels.direction !== allowed) {
+        throw new RejectedSignal(`${levels.direction} is against the setup (only ${allowed} qualifies)`);
+      }
       const distance = Math.abs(levels.entry - best.price) / best.price;
       if (distance > MAX_ENTRY_DISTANCE) {
         throw new RejectedSignal(`entry ${levels.entry} is ${(distance * 100).toFixed(2)}% from price ${best.price}`);

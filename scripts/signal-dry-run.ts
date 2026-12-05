@@ -9,7 +9,7 @@
 import { depsFromEnv } from '../src/env';
 import { runSignalJob } from '../src/signals/job';
 import { isForexClosed, PAIRS } from '../src/signals/marketData';
-import { analysePair, scoreSetup } from '../src/signals/smc';
+import { analysePair, qualifyingDirection, scoreSetup } from '../src/signals/smc';
 
 process.env.RESEND_FROM ??= 'unused@invalid.example'; // nothing is emailed in a dry run
 const deps = depsFromEnv();
@@ -17,7 +17,7 @@ if (!deps.marketData || !deps.ai) throw new Error('Set TWELVE_DATA_API_KEY and G
 
 // Per-pair view of the same data the job will see
 const candles = await deps.marketData.hourly(PAIRS);
-console.log('pair      candles  data to (UTC)      H4        D1        zone          score');
+console.log('pair      candles  data to (UTC)      H4        D1        zone          score  qualifies');
 for (const pair of PAIRS) {
   const h1 = candles[pair]?.filter(c => !isForexClosed(c.time)); // as the job does
   if (!h1?.length) {
@@ -27,7 +27,8 @@ for (const pair of PAIRS) {
   const a = analysePair(pair, h1);
   console.log(
     `${pair.padEnd(9)} ${String(h1.length).padEnd(8)} ${a.asOf.toISOString().slice(0, 16).replace('T', ' ')}  ` +
-      `${a.h4.trend.padEnd(9)} ${a.d1.trend.padEnd(9)} ${(a.pd?.zone ?? '-').padEnd(13)} ${scoreSetup(a)}`
+      `${a.h4.trend.padEnd(9)} ${a.d1.trend.padEnd(9)} ${(a.pd?.zone ?? '-').padEnd(13)} ${String(scoreSetup(a)).padEnd(6)} ` +
+      (qualifyingDirection(a).direction ?? '-') + ': ' + qualifyingDirection(a).reason
   );
 }
 
