@@ -1,7 +1,7 @@
 // Frontend rendering tests for assets/js/main.js: signal and tip cards must
 // escape untrusted text (AI output, sheet data) and show pips correctly.
 //
-// Usage: node tests/frontend.test.js
+// Usage: node tests/frontend.test.cjs
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

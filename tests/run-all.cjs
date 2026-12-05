@@ -1,10 +1,10 @@
-// Run every *.test.js in this folder; exit non-zero if any suite fails.
-// Usage: node tests/run-all.js
+// Run every *.test.cjs in this folder; exit non-zero if any suite fails.
+// Usage: node tests/run-all.cjs
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const suites = fs.readdirSync(__dirname).filter(f => f.endsWith('.test.js')).sort();
+const suites = fs.readdirSync(__dirname).filter(f => f.endsWith('.test.cjs')).sort();
 let failed = 0;
 
 for (const suite of suites) {

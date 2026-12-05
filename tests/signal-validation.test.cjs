@@ -2,7 +2,7 @@
 // trade signal must have a valid SL/TP on the correct side of entry.
 // backend/ is gitignored: if the files are missing the suite is skipped.
 //
-// Usage: node tests/signal-validation.test.js
+// Usage: node tests/signal-validation.test.cjs
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');

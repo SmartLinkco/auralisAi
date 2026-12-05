@@ -3,7 +3,7 @@
 // UrlFetch/Paystack, Gmail). backend/ is gitignored: if the files are missing
 // the suite is skipped.
 //
-// Usage: node tests/backend.test.js [path/to/Code.gs path/to/SignalGenerator.gs]
+// Usage: node tests/backend.test.cjs [path/to/Code.gs path/to/SignalGenerator.gs]
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
