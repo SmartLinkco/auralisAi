@@ -1,6 +1,7 @@
 /**
  * P1-03 passwordless login: emailed 6-digit code -> HttpOnly session cookie.
  *
+ *  POST /auth/signup       { email, name, phone? }  free account + welcome email with a code
  *  POST /auth/request-code { email }        always answers the same way, so it can't be used to
  *                                            discover which emails have accounts
  *  POST /auth/verify-code  { email, code }  sets the session cookie
@@ -18,7 +19,9 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 import { auditLog, otpCodes, sessions, subscriptions, users } from '../db/schema';
 import type { Deps } from '../deps';
+import { loginCodeEmail, welcomeEmail } from '../emails/templates';
 import { hmacHex, randomCode, randomToken, safeEqualHex, sha256Hex } from '../lib/crypto';
+import type { Mail } from '../services/mailer';
 
 export const SESSION_COOKIE = 'auralis_session';
 const SESSION_DAYS = 30;
@@ -31,6 +34,11 @@ export type AuthEnv = { Variables: { user: SessionUser } };
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
 const requestSchema = z.object({ email: emailSchema });
+const signupSchema = z.object({
+  email: emailSchema,
+  name: z.string().trim().min(1).max(80),
+  phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/).optional()
+});
 const verifySchema = z.object({ email: emailSchema, code: z.string().trim().regex(/^\d{6}$/) });
 
 const clientIp = (c: Context) =>
@@ -52,6 +60,39 @@ export function authRoutes(deps: Deps) {
     return c.json({ ok: false, error: 'rate_limited', retryAfter }, 429);
   };
 
+  /** Issues a fresh code (newest only, 60 s cooldown) and emails it. */
+  async function issueCode(userId: string, makeMail: (code: string) => Mail) {
+    const now = deps.now();
+    const [latest] = await db
+      .select({ createdAt: otpCodes.createdAt })
+      .from(otpCodes)
+      .where(eq(otpCodes.userId, userId))
+      .orderBy(desc(otpCodes.createdAt))
+      .limit(1);
+    if (latest && now.getTime() - latest.createdAt.getTime() < RESEND_COOLDOWN_S * 1000) return 'cooldown';
+
+    const code = randomCode();
+    await db
+      .update(otpCodes)
+      .set({ status: 'superseded' })
+      .where(and(eq(otpCodes.userId, userId), eq(otpCodes.status, 'pending')));
+    const [row] = await db
+      .insert(otpCodes)
+      .values({ userId, codeHash: codeHash(userId, code), createdAt: now, expiresAt: new Date(now.getTime() + CODE_MINUTES * 60_000) })
+      .onConflictDoNothing() // a parallel request already issued one
+      .returning({ id: otpCodes.id });
+    if (!row) return 'race';
+
+    try {
+      await mailer.send(makeMail(code));
+      return 'sent';
+    } catch (err) {
+      console.error('Login code email failed', err);
+      await db.update(otpCodes).set({ status: 'superseded' }).where(eq(otpCodes.id, row.id));
+      return 'email_failed';
+    }
+  }
+
   app.post('/auth/request-code', async c => {
     const input = await readJson(c, requestSchema);
     if (!input) return c.json({ ok: false, error: 'invalid_email' }, 400);
@@ -67,54 +108,56 @@ export function authRoutes(deps: Deps) {
 
     // From here on every path returns the same answer.
     const sent = c.json({ ok: true, message: 'If an account exists for this email, a code has been sent.' });
-    const now = deps.now();
-
     const [user] = await db
       .select({ id: users.id, email: users.email })
       .from(users)
       .where(and(sql`lower(${users.email}) = ${email}`, eq(users.status, 'active')))
       .limit(1);
     if (!user) return sent;
+    const outcome = await issueCode(user.id, code => loginCodeEmail(user.email, code, CODE_MINUTES));
+    return outcome === 'email_failed' ? c.json({ ok: false, error: 'email_failed' }, 502) : sent;
+  });
 
-    const [latest] = await db
-      .select({ createdAt: otpCodes.createdAt })
-      .from(otpCodes)
-      .where(eq(otpCodes.userId, user.id))
-      .orderBy(desc(otpCodes.createdAt))
-      .limit(1);
-    if (latest && now.getTime() - latest.createdAt.getTime() < RESEND_COOLDOWN_S * 1000) return sent;
+  /**
+   * Free signup. New emails get an account on the Free plan and a welcome email with a login code;
+   * an email that already has an account just gets a login code. Both answer identically, so
+   * signup can't be used to find out who has an account.
+   */
+  app.post('/auth/signup', async c => {
+    const input = await readJson(c, signupSchema);
+    if (!input) return c.json({ ok: false, error: 'invalid_input' }, 400);
+    const { email, name, phone } = input;
 
-    const code = randomCode();
-    await db
-      .update(otpCodes)
-      .set({ status: 'superseded' })
-      .where(and(eq(otpCodes.userId, user.id), eq(otpCodes.status, 'pending')));
-    const [row] = await db
-      .insert(otpCodes)
-      .values({
-        userId: user.id,
-        codeHash: codeHash(user.id, code),
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + CODE_MINUTES * 60_000)
-      })
-      .onConflictDoNothing() // a parallel request already issued one
-      .returning({ id: otpCodes.id });
-    if (!row) return sent;
-
-    try {
-      await mailer.send({
-        to: user.email,
-        subject: `${code} is your Auralis AI login code`,
-        text:
-          `Your Auralis AI login code is ${code}\n\n` +
-          `It expires in ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`
-      });
-    } catch (err) {
-      console.error('Login code email failed', err);
-      await db.update(otpCodes).set({ status: 'superseded' }).where(eq(otpCodes.id, row.id));
-      return c.json({ ok: false, error: 'email_failed' }, 502);
+    for (const [key, limit, window] of [
+      [`signup:ip:${clientIp(c)}`, 10, 3600],
+      [`otp:email:${email}`, 5, 3600]
+    ] as const) {
+      const r = await limiter.hit(key, limit, window);
+      if (!r.allowed) return tooMany(c, r.retryAfter);
     }
-    return sent;
+
+    const done = c.json({ ok: true, message: 'Check your email for your login code.' });
+    const [created] = await db
+      .insert(users)
+      .values({ email, name, phone: phone ?? null })
+      .onConflictDoNothing()
+      .returning({ id: users.id, email: users.email, name: users.name });
+
+    if (!created) {
+      const [existing] = await db
+        .select({ id: users.id, email: users.email })
+        .from(users)
+        .where(and(sql`lower(${users.email}) = ${email}`, eq(users.status, 'active')))
+        .limit(1);
+      if (!existing) return done;
+      const outcome = await issueCode(existing.id, code => loginCodeEmail(existing.email, code, CODE_MINUTES));
+      return outcome === 'email_failed' ? c.json({ ok: false, error: 'email_failed' }, 502) : done;
+    }
+
+    await db.insert(subscriptions).values({ userId: created.id, plan: 'free' });
+    await db.insert(auditLog).values({ actorUserId: created.id, action: 'signup' });
+    const outcome = await issueCode(created.id, code => welcomeEmail(created.email, created.name, code, CODE_MINUTES));
+    return outcome === 'email_failed' ? c.json({ ok: false, error: 'email_failed' }, 502) : done;
   });
 
   app.post('/auth/verify-code', async c => {

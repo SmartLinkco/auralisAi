@@ -12,6 +12,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigserial,
+  boolean,
   check,
   index,
   integer,
@@ -53,6 +54,8 @@ export const users = pgTable(
     name: text('name').notNull().default(''),
     phone: text('phone'),
     status: userStatus('status').notNull().default('active'),
+    /** false after the user unsubscribes from signal and tip emails (login codes still go out) */
+    signalEmails: boolean('signal_emails').notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: timestamp('deleted_at', { withTimezone: true })

@@ -25,11 +25,18 @@ export async function createTestDb() {
 export function createTestApp(db: Db) {
   let time = new Date('2026-12-05T12:00:00Z').getTime();
   const outbox: Mail[] = [];
-  const mailer: Mailer & { fail: boolean } = {
+  const mailer: Mailer & { fail: boolean; batches: number } = {
     fail: false,
     async send(mail) {
       if (this.fail) throw new Error('mail down');
       outbox.push(mail);
+    },
+    batches: 0,
+    async sendBatch(mails) {
+      if (this.fail) throw new Error('mail down');
+      if (mails.length > 100) throw new Error('batch too big');
+      this.batches++;
+      outbox.push(...mails);
     }
   };
   const checkouts: CheckoutRequest[] = [];
