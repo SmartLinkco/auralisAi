@@ -1,8 +1,13 @@
 {
+  "buildCommand": "node scripts/build-static.mjs",
+  "outputDirectory": "public",
   "functions": {
     "api/proxy.js": {
       "memory": 1024,
       "maxDuration": 10
+    },
+    "api/v2/[...route].ts": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

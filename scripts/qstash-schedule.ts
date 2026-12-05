@@ -1,0 +1,51 @@
+/**
+ * Creates (or updates) the Upstash QStash schedule that runs the signal job. Vercel Hobby only
+ * allows cron once a day, so QStash calls /api/v2/cron/signals instead.
+ *
+ * Every hour at :05 (just after the hourly candle closes). The job itself skips weekends, keeps
+ * 4 hours between signals and allows one run at a time, so extra calls cost nothing but
+ * 8 Twelve Data credits each (192/day of the free 800); the AI is only called for a setup.
+ *
+ * QStash forwards `Authorization: Bearer <CRON_SECRET>` (Upstash-Forward-Authorization), which
+ * is what the endpoint checks. Re-running replaces the schedule with the same id.
+ *
+ *   npx tsx --env-file=.env.local scripts/qstash-schedule.ts
+ *
+ * Needs QSTASH_TOKEN (Upstash console -> QStash), APP_URL and CRON_SECRET.
+ * The site must be deployed with the same CRON_SECRET, or every call answers 401.
+ */
+export const SCHEDULE_ID = 'auralis-signal-job';
+export const CRON = '5 * * * *';
+
+export function scheduleRequest(env: { QSTASH_URL?: string; QSTASH_TOKEN: string; APP_URL: string; CRON_SECRET: string }) {
+  const base = (env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/$/, '');
+  const destination = `${env.APP_URL.replace(/\/$/, '')}/api/v2/cron/signals`;
+  return {
+    url: `${base}/v2/schedules/${destination}`,
+    init: {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.QSTASH_TOKEN}`,
+        'Upstash-Cron': CRON,
+        'Upstash-Schedule-Id': SCHEDULE_ID,
+        'Upstash-Method': 'POST',
+        'Upstash-Retries': '1',
+        'Upstash-Timeout': '60s',
+        'Upstash-Forward-Authorization': `Bearer ${env.CRON_SECRET}`
+      }
+    },
+    destination
+  };
+}
+
+async function main() {
+  const missing = ['QSTASH_TOKEN', 'APP_URL', 'CRON_SECRET'].filter(k => !process.env[k]);
+  if (missing.length) throw new Error(`Set ${missing.join(', ')}`);
+  const { url, init, destination } = scheduleRequest(process.env as never);
+  const res = await fetch(url, init);
+  const body = await res.text();
+  if (!res.ok) throw new Error(`QStash ${res.status}: ${body.slice(0, 300)}`);
+  console.log(`Schedule ${SCHEDULE_ID}: ${CRON} (UTC) -> POST ${destination}\n${body}`);
+}
+
+if (process.argv[1]?.endsWith('qstash-schedule.ts')) await main();

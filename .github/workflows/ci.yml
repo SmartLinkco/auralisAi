@@ -1,0 +1,27 @@
+# P1-10: every push and pull request runs the type check and all test suites.
+# No secrets are needed: the API tests use an in-process Postgres (PGlite) and fakes.
+# The two Apps Script suites skip themselves, since backend/ is not in the repo.
+name: CI
+
+on:
+  push:
+    branches: [main, 'phase*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:legacy
