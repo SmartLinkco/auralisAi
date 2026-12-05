@@ -1,5 +1,6 @@
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { Paystack } from './billing/paystack';
+import type { Alert } from './lib/observe';
 import type * as schema from './db/schema';
 import type { SignalAI } from './signals/gemini';
 import type { MarketData } from './signals/marketData';
@@ -13,6 +14,8 @@ export interface Deps {
   db: Db;
   mailer: Mailer;
   limiter: RateLimiter;
+  /** emails ALERT_EMAIL about failures that need a human (rate-limited per kind) */
+  alert: Alert;
   paystack: Paystack;
   /** Public site origin, e.g. https://auralis.example; Paystack returns users here after paying */
   appUrl?: string;

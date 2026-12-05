@@ -54,9 +54,13 @@ export function createTestApp(db: Db) {
       disabled.push({ code, token });
     }
   };
+  const alerts: Array<{ kind: string; summary: string; details?: Record<string, unknown> }> = [];
   const deps: Deps = {
     db,
     mailer,
+    alert: async (kind, summary, details) => {
+      alerts.push({ kind, summary, details });
+    },
     limiter: memoryLimiter(() => time),
     paystack,
     appUrl: 'https://auralis.test',
@@ -84,6 +88,7 @@ export function createTestApp(db: Db) {
     outbox,
     checkouts,
     disabled,
+    alerts,
     paystack,
     call,
     /** POST a Paystack webhook signed like Paystack does (or with a given signature). */

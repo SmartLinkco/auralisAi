@@ -1,5 +1,6 @@
 import { paystackClient } from './billing/paystack';
 import { createDb } from './db/client';
+import { emailAlerts } from './lib/observe';
 import { gemini } from './signals/gemini';
 import { twelveData } from './signals/marketData';
 import type { Db, Deps } from './deps';
@@ -14,10 +15,13 @@ function required(name: string) {
 
 /** Production dependencies from environment variables (see .env.example). */
 export function depsFromEnv(): Deps {
+  const mailer = resendMailer(required('RESEND_API_KEY'), required('RESEND_FROM'));
+  const limiter = upstashLimiter(required('UPSTASH_REDIS_REST_URL'), required('UPSTASH_REDIS_REST_TOKEN'));
   return {
     db: createDb(required('DATABASE_URL')) as unknown as Db,
-    mailer: resendMailer(required('RESEND_API_KEY'), required('RESEND_FROM')),
-    limiter: upstashLimiter(required('UPSTASH_REDIS_REST_URL'), required('UPSTASH_REDIS_REST_TOKEN')),
+    mailer,
+    limiter,
+    alert: emailAlerts({ to: process.env.ALERT_EMAIL || undefined, mailer, limiter }),
     // Optional until billing goes live: billing routes answer 503 without it.
     paystack: paystackClient(process.env.PAYSTACK_SECRET_KEY ?? '', {
       monthly: process.env.PAYSTACK_PLAN_MONTHLY || undefined,

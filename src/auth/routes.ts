@@ -21,6 +21,7 @@ import { auditLog, otpCodes, sessions, subscriptions, users } from '../db/schema
 import type { Deps } from '../deps';
 import { loginCodeEmail, welcomeEmail } from '../emails/templates';
 import { hmacHex, randomCode, randomToken, safeEqualHex, sha256Hex } from '../lib/crypto';
+import { log } from '../lib/observe';
 import type { Mail } from '../services/mailer';
 
 export const SESSION_COOKIE = 'auralis_session';
@@ -87,7 +88,10 @@ export function authRoutes(deps: Deps) {
       await mailer.send(makeMail(code));
       return 'sent';
     } catch (err) {
-      console.error('Login code email failed', err);
+      log('error', 'login code email failed', { err });
+      await deps.alert('login_email_failed', 'Login code emails are failing: users cannot log in', {
+        error: err instanceof Error ? err.message : String(err)
+      });
       await db.update(otpCodes).set({ status: 'superseded' }).where(eq(otpCodes.id, row.id));
       return 'email_failed';
     }

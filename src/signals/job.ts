@@ -75,7 +75,16 @@ export async function runSignalJob(
 
   const now = deps.now();
   const result = await run();
-  if (!dryRun) await db.insert(auditLog).values({ action: 'signal_job', details: summarise(result) });
+  if (!dryRun) {
+    await db.insert(auditLog).values({ action: 'signal_job', details: summarise(result) });
+    if (result.outcome === 'failed') {
+      await deps.alert(`signal_job_${result.stage}`, `Signal job failed at ${result.stage}`, { reason: result.reason });
+    }
+    const delivery = result.outcome === 'published' ? result.delivery : 'tip' in result ? result.tip?.delivery : undefined;
+    if (delivery?.failed) {
+      await deps.alert('signal_email_failed', `${delivery.failed} signal emails failed to send`, { ...delivery });
+    }
+  }
   return result;
 
   async function run(): Promise<JobResult> {

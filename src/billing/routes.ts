@@ -25,6 +25,7 @@ import { z } from 'zod';
 import type { AuthEnv } from '../auth/routes';
 import { auditLog, subscriptions, users, webhookEvents } from '../db/schema';
 import type { Deps } from '../deps';
+import { log } from '../lib/observe';
 import { applyPayment } from './applyPayment';
 import { validPaystackSignature } from './paystack';
 import { CURRENCY, isBilling, PLANS, type Billing } from './plans';
@@ -122,7 +123,10 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
       });
       return c.json({ ok: true, reference, authorizationUrl, recurring: Boolean(paystack.planCodes[billing]) });
     } catch (err) {
-      console.error('Paystack checkout failed', err);
+      log('error', 'paystack checkout failed', { userId: user.id, err });
+      await deps.alert('paystack_checkout', 'Paystack checkout is failing: users cannot pay', {
+        error: err instanceof Error ? err.message : String(err)
+      });
       return c.json({ ok: false, error: 'payment_provider_error' }, 502);
     }
   });
@@ -141,7 +145,11 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
         await paystack.disableSubscription(sub.paystackSubscriptionCode, sub.paystackEmailToken);
       } catch (err) {
         // Don't mark it cancelled here if Paystack would still charge the card.
-        console.error('Paystack disable failed', err);
+        log('error', 'paystack disable failed', { userId: user.id, err });
+        await deps.alert('paystack_cancel', 'Cancelling a subscription at Paystack failed', {
+          userId: user.id,
+          error: err instanceof Error ? err.message : String(err)
+        });
         return c.json({ ok: false, error: 'payment_provider_error' }, 502);
       }
     }
@@ -284,7 +292,13 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
       if (error === 'ignored') return c.json({ ok: true, ignored: type });
       return c.json({ ok: true, applied: error === null });
     } catch (err) {
-      if (!(err instanceof Retry)) console.error('Paystack webhook failed', err);
+      if (!(err instanceof Retry)) {
+        log('error', 'paystack webhook failed', { eventKey, err });
+        await deps.alert('paystack_webhook', `Paystack webhook ${type} failed: a payment may not have been applied`, {
+          eventKey,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
       await db
         .update(webhookEvents)
         .set({ error: String(err instanceof Retry ? err.message : err).slice(0, 500) })

@@ -13,6 +13,7 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { signalDeliveries, signals, subscriptions, users } from '../db/schema';
 import type { Deps } from '../deps';
+import { log } from '../lib/observe';
 import { signalEmail } from './templates';
 import { unsubscribeUrl } from './unsubscribe';
 
@@ -95,7 +96,7 @@ export async function deliverSignal(deps: Deps, signalId: string): Promise<Deliv
       );
       result.sent += toSend.length;
     } catch (err) {
-      console.error('Signal email batch failed', err);
+      log('error', 'signal email batch failed', { signalId: signal.id, recipients: toSend.length, err });
       await db
         .delete(signalDeliveries)
         .where(

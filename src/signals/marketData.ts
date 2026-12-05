@@ -1,3 +1,4 @@
+import { log } from '../lib/observe';
 import { fetchWithRetry } from '../lib/retry';
 import type { Candle } from './smc';
 
@@ -55,7 +56,7 @@ export function twelveData(apiKey: string): MarketData {
       for (const pair of pairs) {
         const s = bySymbol[pair];
         if (!s || s.status !== 'ok' || !s.values?.length) {
-          console.warn(`Twelve Data: no candles for ${pair}: ${s?.message ?? 'missing'}`);
+          log('warn', 'twelve data: no candles', { pair, message: s?.message ?? 'missing' });
           continue;
         }
         out[pair] = s.values
