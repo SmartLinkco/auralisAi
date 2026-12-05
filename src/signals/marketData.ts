@@ -1,9 +1,25 @@
+import { fetchWithRetry } from '../lib/retry';
 import type { Candle } from './smc';
 
 export const PAIRS = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'GBP/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'AUD/JPY'] as const;
 
-/** ~50 trading days of hourly candles: enough for D1 SMA50 after grouping. */
-export const H1_CANDLES = 1200;
+/**
+ * Hourly candles to request. Twelve Data includes weekend hours, which are dropped before analysis,
+ * so 2000 hours (~83 calendar days) leaves ~59 trading days: enough for the D1 SMA50.
+ * Credits are per symbol, not per candle, so this costs the same as a smaller request.
+ */
+export const H1_CANDLES = 2000;
+
+/**
+ * Spot forex is closed from Friday ~21:00/22:00 to Sunday ~21:00/22:00 UTC (the hour shifts with
+ * New York daylight saving). Treat Friday 21:00 to Sunday 22:00 UTC as closed, which covers both.
+ * Twelve Data still serves quotes in that window; they are not tradable at the broker.
+ */
+export function isForexClosed(t: Date) {
+  const day = t.getUTCDay();
+  const hour = t.getUTCHours();
+  return (day === 5 && hour >= 21) || day === 6 || (day === 0 && hour < 22);
+}
 
 export interface MarketData {
   /** Real hourly candles per pair, newest first. Pairs that failed are left out. */
@@ -28,7 +44,7 @@ export function twelveData(apiKey: string): MarketData {
       url.searchParams.set('interval', '1h');
       url.searchParams.set('outputsize', String(H1_CANDLES));
       url.searchParams.set('timezone', 'UTC');
-      const res = await fetch(url, { headers: { Authorization: `apikey ${apiKey}` } });
+      const res = await fetchWithRetry(url, { headers: { Authorization: `apikey ${apiKey}` } });
       const body = (await res.json().catch(() => ({}))) as Record<string, TdSeries> & TdSeries;
       if (!res.ok || body.status === 'error') {
         throw new Error(`Twelve Data error: ${res.status} ${body.message ?? ''}`);

@@ -6,7 +6,7 @@ import type { AiProposal, SignalAI } from '../../src/signals/gemini';
 import { buildPrompt } from '../../src/signals/gemini';
 import { runSignalJob } from '../../src/signals/job';
 import { calculatePips, validateTradeLevels } from '../../src/signals/levels';
-import { PAIRS, type MarketData } from '../../src/signals/marketData';
+import { H1_CANDLES, isForexClosed, PAIRS, type MarketData } from '../../src/signals/marketData';
 import {
   aggregate,
   analysePair,
@@ -91,11 +91,11 @@ describe('SMC analysis on real candles', () => {
   });
 
   it('reads a steady rise as aligned bullish structure in the premium zone', () => {
-    const a = analysePair('EUR/USD', rising(1200, end));
+    const a = analysePair('EUR/USD', rising(H1_CANDLES, end).filter(c => !isForexClosed(c.time)));
     expect(a.h4.trend).toBe('bullish');
     expect(a.d1.trend).toBe('bullish');
     expect(a.aligned).toBe(true);
-    expect(premiumDiscount(aggregate(rising(1200, end), 24), a.price)?.zone).toBe('premium');
+    expect(premiumDiscount(aggregate(rising(H1_CANDLES, end), 24), a.price)?.zone).toBe('premium');
     expect(scoreSetup(a)).toBeGreaterThanOrEqual(60);
   });
 
@@ -125,9 +125,10 @@ let aiCalls: number;
 beforeEach(async () => {
   await client.exec(`truncate ${TABLES} restart identity cascade`);
   t = createTestApp(db);
+  t.advance(-2 * 864e5); // helper clock is Saturday 12:00 UTC; run on Thursday when the market is open
   aiCalls = 0;
   // EUR/USD trends up; the other pairs are flat
-  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? rising(1200, now) : flat(1200, now)]));
+  candleSet = now => Object.fromEntries(PAIRS.map(p => [p, p === 'EUR/USD' ? rising(H1_CANDLES, now) : flat(H1_CANDLES, now)]));
   proposal = price => ({
     pair: 'EUR/USD', direction: 'BUY', entry: price, stopLoss: price - 0.002, takeProfit: price + 0.007,
     confidence: 88, insight: 'Aligned bullish structure; buying the pullback.', smcFactors: ['Bullish Structure', 'Order Block']
@@ -176,7 +177,7 @@ describe('signal job', () => {
   });
 
   it('skips stale data (market closed) and sends one tip that day, not one per run', async () => {
-    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, rising(1200, new Date(now.getTime() - 5 * 3600e3))]));
+    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, rising(H1_CANDLES, new Date(now.getTime() - 5 * 3600e3))]));
     const first = await runSignalJob(t.deps);
     expect(first).toMatchObject({ outcome: 'market_closed', tip: { title: expect.any(String) } });
     expect(aiCalls).toBe(0);
@@ -189,10 +190,58 @@ describe('signal job', () => {
     expect(TIPS.map(x => x.title)).toContain(rows[0]!.title);
   });
 
+  it('does not run while forex is closed for the weekend', async () => {
+    t.advance(2 * 864e5); // Saturday
+    const r = await runSignalJob(t.deps);
+    expect(r).toMatchObject({ outcome: 'market_closed', reason: 'weekend' });
+    expect(aiCalls).toBe(0);
+  });
+
+  it('leaves weekend quotes out of the analysis', async () => {
+    // Weekend candles carry an absurd price; if any reached the analysis, the D1 range would show it.
+    const raw = rising(H1_CANDLES, t.deps.now()).map(c =>
+      isForexClosed(c.time) ? { ...c, open: 5, high: 5, low: 5, close: 5 } : c
+    );
+    expect(raw.some(c => c.high === 5)).toBe(true);
+    candleSet = () => Object.fromEntries(PAIRS.map(p => [p, raw]));
+    let highestSeen = 0;
+    t.deps.ai = {
+      model: 'spy',
+      propose: async a => {
+        highestSeen = Math.max(a.pd?.high ?? 0, ...a.orderBlocks.bullish.map(z => z.high));
+        return null;
+      }
+    };
+    await runSignalJob(t.deps);
+    expect(highestSeen).toBeGreaterThan(0);
+    expect(highestSeen).toBeLessThan(2);
+  });
+
+  it('knows forex hours', () => {
+    expect(isForexClosed(new Date('2026-12-04T20:59:00Z'))).toBe(false); // Fri
+    expect(isForexClosed(new Date('2026-12-04T21:00:00Z'))).toBe(true);
+    expect(isForexClosed(new Date('2026-12-05T12:00:00Z'))).toBe(true); // Sat
+    expect(isForexClosed(new Date('2026-12-06T21:59:00Z'))).toBe(true); // Sun
+    expect(isForexClosed(new Date('2026-12-06T22:00:00Z'))).toBe(false);
+  });
+
   it('does not ask the AI when no pair has a setup', async () => {
-    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, flat(1200, now)]));
+    candleSet = now => Object.fromEntries(PAIRS.map(p => [p, flat(H1_CANDLES, now)]));
     expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'no_setup' });
     expect(aiCalls).toBe(0);
+  });
+
+  it('records a failing AI as a failed run instead of crashing', async () => {
+    t.deps.ai = { model: 'down', propose: async () => { throw new Error('Gemini 503: high demand'); } };
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'failed', stage: 'ai', reason: expect.stringMatching(/503/) });
+    const [log] = await db.select().from(schema.auditLog);
+    expect(log!.details).toMatchObject({ outcome: 'failed', stage: 'ai' });
+    expect(await signalRows()).toHaveLength(0);
+  });
+
+  it('records failing market data as a failed run', async () => {
+    t.deps.marketData = { hourly: async () => { throw new Error('Twelve Data error: 429'); } };
+    expect(await runSignalJob(t.deps)).toMatchObject({ outcome: 'failed', stage: 'market_data' });
   });
 
   it('records the AI declining', async () => {

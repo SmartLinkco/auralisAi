@@ -2,8 +2,8 @@
  * P1-08 signal job: the SMC generator from SignalGenerator.gs, running on real data and Neon.
  *
  *  1. one run at a time; at most one SMC signal per 4 hours (as in Apps Script)
- *  2. real hourly candles for 8 pairs from Twelve Data; pairs whose data is older than 3 hours
- *     are skipped (market closed, weekends)
+ *  2. not while forex is closed (Fri 21:00 - Sun 22:00 UTC); real hourly candles for 8 pairs
+ *     from Twelve Data, weekend quotes removed; pairs whose data is over 3 hours old are skipped
  *  3. SMC analysis per pair, best setup must score >= 60
  *  4. Gemini proposes a trade (or declines)
  *  5. the proposal must be for that pair, have valid SL/TP with R:R >= 1, enter within 0.3% of
@@ -18,7 +18,7 @@ import { auditLog, signals } from '../db/schema';
 import type { Deps } from '../deps';
 import { deliverSignal, type DeliveryResult } from '../emails/deliverSignal';
 import { RejectedSignal, validateTradeLevels } from './levels';
-import { PAIRS } from './marketData';
+import { isForexClosed, PAIRS } from './marketData';
 import { analysePair, confirmSetup, MIN_SETUP_SCORE, scoreSetup, type PairAnalysis } from './smc';
 import { TIPS } from './tips';
 
@@ -29,6 +29,20 @@ const MIN_CANDLES = 200;
 
 export type JobResult =
   | { outcome: 'not_configured' | 'locked' | 'recent_signal' }
+  | { outcome: 'failed'; stage: 'market_data' | 'ai'; reason: string }
+  | {
+      outcome: 'would_publish';
+      pair: string;
+      direction: string;
+      confidence: number;
+      entry: number;
+      stopLoss: number;
+      takeProfit: number;
+      riskReward: string;
+      factors: string[];
+      insight: string;
+      scores: Record<string, number>;
+    }
   | { outcome: 'published'; signalId: string; pair: string; direction: string; confidence: number; delivery: DeliveryResult }
   | {
       outcome: 'market_closed' | 'no_setup' | 'ai_declined' | 'rejected';
@@ -37,16 +51,26 @@ export type JobResult =
       scores?: Record<string, number>;
     };
 
-export async function runSignalJob(deps: Deps): Promise<JobResult> {
+/**
+ * dryRun: the same analysis and checks on live data, but nothing is written or emailed (no lock,
+ * no signal, no tip, no audit row). Used by scripts/signal-dry-run.ts.
+ */
+export async function runSignalJob(
+  deps: Deps,
+  opts: { dryRun?: boolean; /** dry runs only: analyse even while forex is closed */ ignoreMarketHours?: boolean } = {}
+): Promise<JobResult> {
   const { db, marketData, ai } = deps;
+  const dryRun = opts.dryRun ?? false;
   if (!marketData || !ai) return { outcome: 'not_configured' };
 
-  const lock = await deps.limiter.hit('lock:signal-job', 1, 600);
-  if (!lock.allowed) return { outcome: 'locked' };
+  if (!dryRun) {
+    const lock = await deps.limiter.hit('lock:signal-job', 1, 600);
+    if (!lock.allowed) return { outcome: 'locked' };
+  }
 
   const now = deps.now();
   const result = await run();
-  await db.insert(auditLog).values({ action: 'signal_job', details: summarise(result) });
+  if (!dryRun) await db.insert(auditLog).values({ action: 'signal_job', details: summarise(result) });
   return result;
 
   async function run(): Promise<JobResult> {
@@ -62,12 +86,21 @@ export async function runSignalJob(deps: Deps): Promise<JobResult> {
       )
       .limit(1);
     if (recent) return { outcome: 'recent_signal' };
+    if (isForexClosed(now) && !(dryRun && opts.ignoreMarketHours)) return noSignal('market_closed', 'weekend');
 
-    const candles = await marketData!.hourly(PAIRS);
+    let candles: Awaited<ReturnType<NonNullable<Deps['marketData']>['hourly']>>;
+    try {
+      candles = await marketData!.hourly(PAIRS);
+    } catch (err) {
+      return { outcome: 'failed', stage: 'market_data', reason: String(err).slice(0, 300) };
+    }
     const fresh: PairAnalysis[] = [];
-    for (const [pair, h1] of Object.entries(candles)) {
+    for (const [pair, all] of Object.entries(candles)) {
+      const h1 = all.filter(c => !isForexClosed(c.time)); // weekend quotes would distort H4/D1
       if (h1.length < MIN_CANDLES) continue;
-      if (now.getTime() - h1[0]!.time.getTime() > MAX_DATA_AGE_HOURS * 3600e3) continue;
+      if (!h1.length) continue;
+      const age = now.getTime() - h1[0]!.time.getTime();
+      if (age > MAX_DATA_AGE_HOURS * 3600e3 && !(dryRun && opts.ignoreMarketHours)) continue;
       fresh.push(analysePair(pair, h1));
     }
     if (!fresh.length) return noSignal('market_closed');
@@ -76,7 +109,12 @@ export async function runSignalJob(deps: Deps): Promise<JobResult> {
     const best = fresh.reduce((a, b) => (scores[b.pair]! > scores[a.pair]! ? b : a));
     if (scores[best.pair]! < MIN_SETUP_SCORE) return noSignal('no_setup', undefined, scores);
 
-    const proposal = await ai!.propose(best);
+    let proposal: Awaited<ReturnType<NonNullable<Deps['ai']>['propose']>>;
+    try {
+      proposal = await ai!.propose(best);
+    } catch (err) {
+      return { outcome: 'failed', stage: 'ai', reason: String(err).slice(0, 300) };
+    }
     if (!proposal) return noSignal('ai_declined', undefined, scores);
 
     try {
@@ -99,6 +137,21 @@ export async function runSignalJob(deps: Deps): Promise<JobResult> {
         throw new RejectedSignal(`confidence ${check.confidence} with ${check.factors.length} factors is below 85 / 3`);
       }
 
+      if (dryRun) {
+        return {
+          outcome: 'would_publish',
+          pair: levels.pair,
+          direction: levels.direction,
+          confidence: check.confidence,
+          entry: levels.entry,
+          stopLoss: levels.stopLoss,
+          takeProfit: levels.takeProfit,
+          riskReward: levels.riskReward,
+          factors: check.factors,
+          insight: String(proposal.insight ?? ''),
+          scores
+        };
+      }
       const [saved] = await db
         .insert(signals)
         .values({
@@ -146,7 +199,7 @@ export async function runSignalJob(deps: Deps): Promise<JobResult> {
     reason?: string,
     scores?: Record<string, number>
   ): Promise<JobResult> {
-    return { outcome, reason, scores, tip: await maybeTip() };
+    return { outcome, reason, scores, tip: dryRun ? null : await maybeTip() };
   }
 
   /** One tip a day, only when nothing else was sent that day; rotates through the library. */
@@ -173,6 +226,8 @@ export async function runSignalJob(deps: Deps): Promise<JobResult> {
 function summarise(r: JobResult) {
   const { outcome } = r;
   if (outcome === 'published') return { outcome, signalId: r.signalId, pair: r.pair, confidence: r.confidence, sent: r.delivery.sent };
+  if (outcome === 'would_publish') return { outcome, pair: r.pair };
+  if (outcome === 'failed') return { outcome, stage: r.stage, reason: r.reason };
   if ('tip' in r) return { outcome, reason: r.reason ?? null, scores: r.scores ?? null, tip: r.tip?.title ?? null };
   return { outcome };
 }

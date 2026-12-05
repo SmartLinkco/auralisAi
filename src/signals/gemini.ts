@@ -1,3 +1,4 @@
+import { fetchWithRetry } from '../lib/retry';
 import type { PairAnalysis, Zone } from './smc';
 
 /** What the model proposes. Every number is checked afterwards; nothing here is trusted. */
@@ -86,7 +87,7 @@ export function gemini(apiKey: string, model: string): SignalAI {
   return {
     model,
     async propose(a) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
