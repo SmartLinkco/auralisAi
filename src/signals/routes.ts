@@ -1,24 +1,33 @@
 /**
- *  GET|POST /cron/signals   runs the signal job. Requires `Authorization: Bearer <CRON_SECRET>`,
- *                           which is what Vercel Cron sends; QStash or any scheduler can send it too.
+ *  GET|POST /cron/signals    runs the signal job
+ *  GET|POST /cron/outcomes   runs the outcome tracker (P2-08)
+ * Both require `Authorization: Bearer <CRON_SECRET>` (QStash forwards it).
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Deps } from '../deps.js';
 import { runSignalJob } from './job.js';
+import { runOutcomeTracker } from './outcomes.js';
 
 const digest = (v: string) => createHash('sha256').update(v).digest();
 
 export function signalRoutes(deps: Deps) {
   const app = new Hono();
 
+  const authorized = (header: string | undefined) =>
+    Boolean(deps.cronSecret) && timingSafeEqual(digest(header ?? ''), digest(`Bearer ${deps.cronSecret}`));
+
   app.on(['GET', 'POST'], '/cron/signals', async c => {
     if (!deps.cronSecret) return c.json({ ok: false, error: 'cron_not_configured' }, 503);
-    const given = c.req.header('authorization') ?? '';
-    if (!timingSafeEqual(digest(given), digest(`Bearer ${deps.cronSecret}`))) {
-      return c.json({ ok: false, error: 'unauthorized' }, 401);
-    }
+    if (!authorized(c.req.header('authorization'))) return c.json({ ok: false, error: 'unauthorized' }, 401);
     const result = await runSignalJob(deps);
+    return c.json({ ok: true, ...result });
+  });
+
+  app.on(['GET', 'POST'], '/cron/outcomes', async c => {
+    if (!deps.cronSecret) return c.json({ ok: false, error: 'cron_not_configured' }, 503);
+    if (!authorized(c.req.header('authorization'))) return c.json({ ok: false, error: 'unauthorized' }, 401);
+    const result = await runOutcomeTracker(deps);
     return c.json({ ok: true, ...result });
   });
 

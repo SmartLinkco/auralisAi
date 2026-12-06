@@ -2,7 +2,8 @@
  * Creates (or updates) the Upstash QStash schedule that runs the signal job. Vercel Hobby only
  * allows cron once a day, so QStash calls /api/v2/cron/signals instead.
  *
- * Every hour at :05 (just after the hourly candle closes). The job itself skips weekends, keeps
+  * Signal job every hour at :05; outcome tracker at :35.
+ * Signal job: every hour at :05 (just after the hourly candle closes). The job itself skips weekends, keeps
  * 4 hours between signals and allows one run at a time, so extra calls cost nothing but
  * 8 Twelve Data credits each (192/day of the free 800); the AI is only called for a setup.
  *
@@ -17,17 +18,29 @@
 export const SCHEDULE_ID = 'auralis-signal-job';
 export const CRON = '5 * * * *';
 
-export function scheduleRequest(env: { QSTASH_URL?: string; QSTASH_TOKEN: string; APP_URL: string; CRON_SECRET: string }) {
+/**
+ * Every scheduled job. The outcome tracker runs at :35, half an hour after the signal job, so
+ * the two never share a Twelve Data minute (free plan: 8 credits a minute).
+ */
+export const JOBS = [
+  { id: SCHEDULE_ID, cron: CRON, path: '/api/v2/cron/signals' },
+  { id: 'auralis-outcome-tracker', cron: '35 * * * *', path: '/api/v2/cron/outcomes' }
+] as const;
+
+export function scheduleRequest(
+  env: { QSTASH_URL?: string; QSTASH_TOKEN: string; APP_URL: string; CRON_SECRET: string },
+  job: { id: string; cron: string; path: string } = JOBS[0]
+) {
   const base = (env.QSTASH_URL || 'https://qstash.upstash.io').replace(/\/$/, '');
-  const destination = `${env.APP_URL.replace(/\/$/, '')}/api/v2/cron/signals`;
+  const destination = `${env.APP_URL.replace(/\/$/, '')}${job.path}`;
   return {
     url: `${base}/v2/schedules/${destination}`,
     init: {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.QSTASH_TOKEN}`,
-        'Upstash-Cron': CRON,
-        'Upstash-Schedule-Id': SCHEDULE_ID,
+        'Upstash-Cron': job.cron,
+        'Upstash-Schedule-Id': job.id,
         'Upstash-Method': 'POST',
         'Upstash-Retries': '1',
         'Upstash-Timeout': '60s',
@@ -41,11 +54,13 @@ export function scheduleRequest(env: { QSTASH_URL?: string; QSTASH_TOKEN: string
 async function main() {
   const missing = ['QSTASH_TOKEN', 'APP_URL', 'CRON_SECRET'].filter(k => !process.env[k]);
   if (missing.length) throw new Error(`Set ${missing.join(', ')}`);
-  const { url, init, destination } = scheduleRequest(process.env as never);
-  const res = await fetch(url, init);
-  const body = await res.text();
-  if (!res.ok) throw new Error(`QStash ${res.status}: ${body.slice(0, 300)}`);
-  console.log(`Schedule ${SCHEDULE_ID}: ${CRON} (UTC) -> POST ${destination}\n${body}`);
+  for (const job of JOBS) {
+    const { url, init, destination } = scheduleRequest(process.env as never, job);
+    const res = await fetch(url, init);
+    const body = await res.text();
+    if (!res.ok) throw new Error(`QStash ${res.status}: ${body.slice(0, 300)}`);
+    console.log(`Schedule ${job.id}: ${job.cron} (UTC) -> POST ${destination}\n${body}`);
+  }
 }
 
 if (process.argv[1]?.endsWith('qstash-schedule.ts')) await main();
