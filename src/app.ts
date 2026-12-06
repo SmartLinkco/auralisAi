@@ -54,7 +54,8 @@ export function createApp(deps: Deps) {
     const features = {
       billing: Boolean(deps.paystack.secretKey),
       recurringBilling: Boolean(deps.paystack.planCodes.monthly && deps.paystack.planCodes.annual),
-      signalJob: Boolean(deps.marketData && deps.ai && deps.cronSecret)
+      signalJob: Boolean(deps.marketData && deps.ai && deps.cronSecret),
+      sms: Boolean(deps.sms)
     };
     const ok = checks.database.ok && checks.redis.ok;
     return c.json({ ok, ...base, checks, features }, ok ? 200 : 503);

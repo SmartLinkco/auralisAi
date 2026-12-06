@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "signal_sms" boolean DEFAULT true NOT NULL;

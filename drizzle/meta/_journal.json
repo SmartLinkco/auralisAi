@@ -29,6 +29,13 @@
       "when": 1796482023617,
       "tag": "0003_signal_analysis",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796574807607,
+      "tag": "0004_user_signal_sms",
+      "breakpoints": true
     }
   ]
 }

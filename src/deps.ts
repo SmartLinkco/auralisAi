@@ -1,6 +1,7 @@
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type { Paystack } from './billing/paystack';
 import type { Alert } from './lib/observe';
+import type { SmsSender } from './services/sms';
 import type * as schema from './db/schema';
 import type { SignalAI } from './signals/gemini';
 import type { MarketData } from './signals/marketData';
@@ -24,6 +25,8 @@ export interface Deps {
   ai?: SignalAI;
   /** Bearer token the scheduler must send to /cron/* */
   cronSecret?: string;
+  /** Premium signal SMS (Kalert); skipped when not configured */
+  sms?: SmsSender;
   /** keys the OTP code hashes */
   secret: string;
   /** Secure cookies; false only for local http testing */

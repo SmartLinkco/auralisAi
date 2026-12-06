@@ -32,7 +32,7 @@ describe('signup', () => {
     const res = await signup({ email: 'Efua@Example.com', name: 'Efua', phone: '+233 24 000 0000' });
     expect(res.status).toBe(200);
     const [user] = await db.select().from(schema.users);
-    expect(user).toMatchObject({ email: 'efua@example.com', name: 'Efua', phone: '+233 24 000 0000', signalEmails: true });
+    expect(user).toMatchObject({ email: 'efua@example.com', name: 'Efua', phone: '+233240000000', signalEmails: true, signalSms: true });
     const [sub] = await db.select().from(schema.subscriptions);
     expect(sub).toMatchObject({ plan: 'free', status: 'active' });
     expect(t.outbox[0]!.subject).toMatch(/^Welcome to Auralis AI/);

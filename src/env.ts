@@ -1,6 +1,7 @@
 import { paystackClient } from './billing/paystack';
 import { createDb } from './db/client';
 import { emailAlerts } from './lib/observe';
+import { kalertSms } from './services/sms';
 import { gemini } from './signals/gemini';
 import { twelveData } from './signals/marketData';
 import type { Db, Deps } from './deps';
@@ -21,6 +22,10 @@ export function depsFromEnv(): Deps {
     db: createDb(required('DATABASE_URL')) as unknown as Db,
     mailer,
     limiter,
+    sms:
+      process.env.KALERT_API_KEY && process.env.KALERT_SENDER_ID
+        ? kalertSms(process.env.KALERT_API_KEY, process.env.KALERT_SENDER_ID)
+        : undefined,
     alert: emailAlerts({ to: process.env.ALERT_EMAIL || undefined, mailer, limiter }),
     // Optional until billing goes live: billing routes answer 503 without it.
     paystack: paystackClient(process.env.PAYSTACK_SECRET_KEY ?? '', {

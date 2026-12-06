@@ -22,6 +22,7 @@ import type { Deps } from '../deps';
 import { loginCodeEmail, welcomeEmail } from '../emails/templates';
 import { hmacHex, randomCode, randomToken, safeEqualHex, sha256Hex } from '../lib/crypto';
 import { log } from '../lib/observe';
+import { normalizePhone } from '../services/sms';
 import type { Mail } from '../services/mailer';
 
 export const SESSION_COOKIE = 'auralis_session';
@@ -130,7 +131,8 @@ export function authRoutes(deps: Deps) {
   app.post('/auth/signup', async c => {
     const input = await readJson(c, signupSchema);
     if (!input) return c.json({ ok: false, error: 'invalid_input' }, 400);
-    const { email, name, phone } = input;
+    const { email, name } = input;
+    const phone = input.phone ? (normalizePhone(input.phone) ?? input.phone) : undefined;
 
     for (const [key, limit, window] of [
       [`signup:ip:${clientIp(c)}`, 10, 3600],
@@ -269,6 +271,11 @@ export function authRoutes(deps: Deps) {
 
   app.get('/me', requireSession, async c => {
     const { id, email, name } = c.get('user');
+    const [prefs] = await db
+      .select({ phone: users.phone, signalEmails: users.signalEmails, signalSms: users.signalSms })
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
     const [sub] = await db
       .select()
       .from(subscriptions)
@@ -278,12 +285,44 @@ export function authRoutes(deps: Deps) {
     const premium = sub?.plan === 'premium' && sub.expiresAt !== null && sub.expiresAt > deps.now();
     return c.json({
       ok: true,
-      user: { id, email, name },
+      user: { id, email, name, ...prefs },
       plan: premium ? 'premium' : 'free',
       subscription: sub
         ? { plan: sub.plan, billing: sub.billing, status: sub.status, expiresAt: sub.expiresAt }
         : null
     });
+  });
+
+  /**
+   * PATCH /me/preferences  { signalEmails?, signalSms?, phone? }  (phone null removes it)
+   * Phones are stored in international form; SMS needs a valid mobile number.
+   */
+  const prefsSchema = z
+    .object({
+      signalEmails: z.boolean().optional(),
+      signalSms: z.boolean().optional(),
+      phone: z.string().trim().max(30).nullable().optional()
+    })
+    .strict();
+  app.patch('/me/preferences', requireSession, async c => {
+    const parsed = prefsSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ ok: false, error: 'invalid_input' }, 400);
+    const { phone, ...flags } = parsed.data;
+    const set: Partial<typeof users.$inferInsert> = { ...flags, updatedAt: deps.now() };
+    if (phone !== undefined) {
+      if (phone === null || phone === '') set.phone = null;
+      else {
+        const normal = normalizePhone(phone);
+        if (!normal) return c.json({ ok: false, error: 'invalid_phone' }, 400);
+        set.phone = normal;
+      }
+    }
+    const [u] = await db
+      .update(users)
+      .set(set)
+      .where(eq(users.id, c.get('user').id))
+      .returning({ phone: users.phone, signalEmails: users.signalEmails, signalSms: users.signalSms });
+    return c.json({ ok: true, preferences: u });
   });
 
   return { routes: app, requireSession };

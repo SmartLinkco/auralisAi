@@ -56,6 +56,8 @@ export const users = pgTable(
     status: userStatus('status').notNull().default('active'),
     /** false after the user unsubscribes from signal and tip emails (login codes still go out) */
     signalEmails: boolean('signal_emails').notNull().default(true),
+    /** Premium signal texts to `phone` (opt-out) */
+    signalSms: boolean('signal_sms').notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: timestamp('deleted_at', { withTimezone: true })

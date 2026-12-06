@@ -18,6 +18,7 @@ import { and, eq, gte, sql } from 'drizzle-orm';
 import { auditLog, signals } from '../db/schema';
 import type { Deps } from '../deps';
 import { deliverSignal, type DeliveryResult } from '../emails/deliverSignal';
+import { deliverSignalSms, type SmsDeliveryResult } from '../sms/deliverSms';
 import { RejectedSignal, validateTradeLevels } from './levels';
 import { isForexClosed, PAIRS } from './marketData';
 import { analysePair, confirmSetup, MIN_SETUP_SCORE, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc';
@@ -48,7 +49,15 @@ export type JobResult =
       insight: string;
       scores: Record<string, number>;
     }
-  | { outcome: 'published'; signalId: string; pair: string; direction: string; confidence: number; delivery: DeliveryResult }
+  | {
+      outcome: 'published';
+      signalId: string;
+      pair: string;
+      direction: string;
+      confidence: number;
+      delivery: DeliveryResult;
+      sms: SmsDeliveryResult;
+    }
   | {
       outcome: 'market_closed' | 'no_setup' | 'ai_declined' | 'rejected';
       reason?: string;
@@ -83,6 +92,9 @@ export async function runSignalJob(
     const delivery = result.outcome === 'published' ? result.delivery : 'tip' in result ? result.tip?.delivery : undefined;
     if (delivery?.failed) {
       await deps.alert('signal_email_failed', `${delivery.failed} signal emails failed to send`, { ...delivery });
+    }
+    if (result.outcome === 'published' && result.sms.failed) {
+      await deps.alert('signal_sms_failed', `${result.sms.failed} signal SMS failed: ${result.sms.error ?? 'unknown error'}`, { ...result.sms });
     }
   }
   return result;
@@ -204,13 +216,15 @@ export async function runSignalJob(
         })
         .returning({ id: signals.id });
       const delivery = await deliverSignal(deps, saved!.id);
+      const sms = await deliverSignalSms(deps, saved!.id);
       return {
         outcome: 'published',
         signalId: saved!.id,
         pair: levels.pair,
         direction: levels.direction,
         confidence: check.confidence,
-        delivery
+        delivery,
+        sms
       };
     } catch (err) {
       if (!(err instanceof RejectedSignal)) throw err;
@@ -249,7 +263,8 @@ export async function runSignalJob(
 
 function summarise(r: JobResult) {
   const { outcome } = r;
-  if (outcome === 'published') return { outcome, signalId: r.signalId, pair: r.pair, confidence: r.confidence, sent: r.delivery.sent };
+  if (outcome === 'published')
+    return { outcome, signalId: r.signalId, pair: r.pair, confidence: r.confidence, sent: r.delivery.sent, smsSent: r.sms.sent, smsFailed: r.sms.failed };
   if (outcome === 'would_publish') return { outcome, pair: r.pair };
   if (outcome === 'failed') return { outcome, stage: r.stage, reason: r.reason };
   if ('tip' in r) return { outcome, reason: r.reason ?? null, scores: r.scores ?? null, tip: r.tip?.title ?? null };
