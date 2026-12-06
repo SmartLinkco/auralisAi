@@ -46,4 +46,12 @@ describe('static site', () => {
       expect(html(f), f).not.toMatch(/js\.paystack\.co|PaystackPop|\/api\/proxy|sessionToken: token/);
     }
   });
+
+  it('routes every /api/v2 path, at any depth, to the one API function', () => {
+    const v = JSON.parse(html('vercel.json'));
+    // A [...route] filename only matches one segment outside Next.js: /auth/signup was a 404.
+    expect(v.rewrites).toContainEqual({ source: '/api/v2/:path*', destination: '/api/v2' });
+    for (const f of Object.keys(v.functions)) expect(existsSync(f), f).toBe(true);
+    expect(existsSync('api/v2/index.ts')).toBe(true);
+  });
 });

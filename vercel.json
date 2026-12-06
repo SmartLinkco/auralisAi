@@ -2,8 +2,14 @@
   "buildCommand": "node scripts/build-static.mjs",
   "outputDirectory": "public",
   "functions": {
-    "api/v2/[...route].ts": {
+    "api/v2/index.ts": {
       "maxDuration": 60
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/v2/:path*",
+      "destination": "/api/v2"
+    }
+  ]
 }

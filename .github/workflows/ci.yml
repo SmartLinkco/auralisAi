@@ -31,4 +31,4 @@ jobs:
         run: |
           npx tsc --outDir .emitcheck --noEmit false
           cp package.json .emitcheck/
-          node -e "import('./.emitcheck/api/v2/[...route].js').then(m => { if (typeof m.GET !== 'function') process.exit(1); console.log('ok') })"
+          node -e "import('./.emitcheck/api/v2/index.js').then(m => { if (typeof m.GET !== 'function') process.exit(1); console.log('ok') })"
