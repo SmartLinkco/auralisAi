@@ -3,7 +3,7 @@ import { handle } from 'hono/vercel';
 import { createApp } from '../../src/app.js';
 import { depsFromEnv } from '../../src/env.js';
 
-// Vercel Function entry for every /api/v2/* path. Existing /api/proxy (Apps Script) is untouched.
+// Vercel Function entry for every /api/v2/* path.
 // Built on first request so a missing env var fails that request, not the deploy.
 let app: Hono | undefined;
 const handler = (req: Request) => {

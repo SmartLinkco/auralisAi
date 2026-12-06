@@ -2,37 +2,8 @@
   "buildCommand": "node scripts/build-static.mjs",
   "outputDirectory": "public",
   "functions": {
-    "api/proxy.js": {
-      "memory": 1024,
-      "maxDuration": 10
-    },
     "api/v2/[...route].ts": {
       "maxDuration": 60
     }
-  },
-  "rewrites": [
-    {
-      "source": "/api/proxy",
-      "destination": "/api/proxy.js"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        },
-        {
-          "key": "Access-Control-Allow-Methods",
-          "value": "GET, POST, OPTIONS"
-        },
-        {
-          "key": "Access-Control-Allow-Headers",
-          "value": "Content-Type"
-        }
-      ]
-    }
-  ]
+  }
 }
