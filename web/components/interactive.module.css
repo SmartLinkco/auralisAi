@@ -217,8 +217,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.28;
-  mix-blend-mode: screen;
+  /* Kept faint: at most 14% white over the navy, so all text on the band stays above AA. */
+  opacity: 0.14;
 }
 
 .bandInner {
