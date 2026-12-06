@@ -6,7 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../src/db/schema';
+import * as schema from '../../src/db/schema.js';
 
 type TestDb = ReturnType<typeof drizzle<typeof schema>>;
 let client: PGlite;

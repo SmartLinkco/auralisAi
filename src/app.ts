@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { log } from './lib/observe';
-import { accountRoutes } from './account/routes';
-import { authRoutes } from './auth/routes';
-import { billingRoutes } from './billing/routes';
-import type { Deps } from './deps';
-import { unsubscribeRoutes } from './emails/unsubscribe';
-import { signalRoutes } from './signals/routes';
+import { log } from './lib/observe.js';
+import { accountRoutes } from './account/routes.js';
+import { authRoutes } from './auth/routes.js';
+import { billingRoutes } from './billing/routes.js';
+import type { Deps } from './deps.js';
+import { unsubscribeRoutes } from './emails/unsubscribe.js';
+import { signalRoutes } from './signals/routes.js';
 
 /**
  * Auralis API v2 (Phase 1). Mounted at /api/v2 on Vercel.

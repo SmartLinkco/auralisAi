@@ -1,12 +1,12 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../src/db/schema';
-import type { Db } from '../../src/deps';
-import type { AiProposal, SignalAI } from '../../src/signals/gemini';
-import { buildPrompt } from '../../src/signals/gemini';
-import { runSignalJob } from '../../src/signals/job';
-import { calculatePips, validateTradeLevels } from '../../src/signals/levels';
-import { H1_CANDLES, isForexClosed, PAIRS, type MarketData } from '../../src/signals/marketData';
+import * as schema from '../../src/db/schema.js';
+import type { Db } from '../../src/deps.js';
+import type { AiProposal, SignalAI } from '../../src/signals/gemini.js';
+import { buildPrompt } from '../../src/signals/gemini.js';
+import { runSignalJob } from '../../src/signals/job.js';
+import { calculatePips, validateTradeLevels } from '../../src/signals/levels.js';
+import { H1_CANDLES, isForexClosed, PAIRS, type MarketData } from '../../src/signals/marketData.js';
 import {
   aggregate,
   analysePair,
@@ -17,9 +17,9 @@ import {
   qualifyingDirection,
   scoreSetup,
   type Candle
-} from '../../src/signals/smc';
-import { TIPS } from '../../src/signals/tips';
-import { createTestApp, createTestDb, TABLES } from './helpers';
+} from '../../src/signals/smc.js';
+import { TIPS } from '../../src/signals/tips.js';
+import { createTestApp, createTestDb, TABLES } from './helpers.js';
 
 const H = 3600e3;
 

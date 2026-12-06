@@ -10,10 +10,10 @@
  */
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { users } from '../db/schema';
-import type { Deps } from '../deps';
-import { hmacHex, safeEqualHex } from '../lib/crypto';
-import { esc } from './templates';
+import { users } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { hmacHex, safeEqualHex } from '../lib/crypto.js';
+import { esc } from './templates.js';
 
 export const unsubscribeToken = (secret: string, userId: string) => hmacHex(secret, `unsubscribe:${userId}`).slice(0, 32);
 

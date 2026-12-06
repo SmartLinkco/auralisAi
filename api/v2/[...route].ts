@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import { handle } from 'hono/vercel';
-import { createApp } from '../../src/app';
-import { depsFromEnv } from '../../src/env';
+import { createApp } from '../../src/app.js';
+import { depsFromEnv } from '../../src/env.js';
 
 // Vercel Function entry for every /api/v2/* path. Existing /api/proxy (Apps Script) is untouched.
 // Built on first request so a missing env var fails that request, not the deploy.

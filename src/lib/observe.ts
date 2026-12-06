@@ -3,8 +3,8 @@
  *  - log(): one JSON line per event, which Vercel's log view can search and filter
  *  - alert(): emails ALERT_EMAIL when something needs a human, at most once per kind per hour
  */
-import type { Mailer } from '../services/mailer';
-import type { RateLimiter } from '../services/rateLimit';
+import type { Mailer } from '../services/mailer.js';
+import type { RateLimiter } from '../services/rateLimit.js';
 
 type Level = 'info' | 'warn' | 'error';
 

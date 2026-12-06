@@ -1,8 +1,8 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as schema from '../../src/db/schema';
-import type { Db } from '../../src/deps';
-import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers';
+import * as schema from '../../src/db/schema.js';
+import type { Db } from '../../src/deps.js';
+import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers.js';
 
 let client: PGlite;
 let db: Db;

@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { auditLog, payments, subscriptions } from '../db/schema';
-import type { Db } from '../deps';
-import { CURRENCY, PLANS, type Billing } from './plans';
+import { auditLog, payments, subscriptions } from '../db/schema.js';
+import type { Db } from '../deps.js';
+import { CURRENCY, PLANS, type Billing } from './plans.js';
 
 export interface PaidCharge {
   userId: string;

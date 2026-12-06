@@ -4,8 +4,8 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
-import type { Deps } from '../deps';
-import { runSignalJob } from './job';
+import type { Deps } from '../deps.js';
+import { runSignalJob } from './job.js';
 
 const digest = (v: string) => createHash('sha256').update(v).digest();
 

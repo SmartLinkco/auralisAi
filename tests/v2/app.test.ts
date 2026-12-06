@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Db } from '../../src/deps';
-import { createTestApp, createTestDb } from './helpers';
+import type { Db } from '../../src/deps.js';
+import { createTestApp, createTestDb } from './helpers.js';
 
 let t: ReturnType<typeof createTestApp>;
 

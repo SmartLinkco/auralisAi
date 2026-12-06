@@ -11,11 +11,11 @@
  * released so a later run can retry them.
  */
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
-import { signalDeliveries, signals, subscriptions, users } from '../db/schema';
-import type { Deps } from '../deps';
-import { log } from '../lib/observe';
-import { signalEmail } from './templates';
-import { unsubscribeUrl } from './unsubscribe';
+import { signalDeliveries, signals, subscriptions, users } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { log } from '../lib/observe.js';
+import { signalEmail } from './templates.js';
+import { unsubscribeUrl } from './unsubscribe.js';
 
 const BATCH = 100;
 

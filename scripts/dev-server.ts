@@ -17,12 +17,12 @@ import { extname, join, normalize } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { createApp } from '../src/app';
-import type { Paystack } from '../src/billing/paystack';
-import { PLANS } from '../src/billing/plans';
-import * as schema from '../src/db/schema';
-import type { Db, Deps } from '../src/deps';
-import { memoryLimiter } from '../src/services/rateLimit';
+import { createApp } from '../src/app.js';
+import type { Paystack } from '../src/billing/paystack.js';
+import { PLANS } from '../src/billing/plans.js';
+import * as schema from '../src/db/schema.js';
+import type { Db, Deps } from '../src/deps.js';
+import { memoryLimiter } from '../src/services/rateLimit.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const ORIGIN = `http://localhost:${PORT}`;

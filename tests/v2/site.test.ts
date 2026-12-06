@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PLANS } from '../../src/billing/plans';
+import { PLANS } from '../../src/billing/plans.js';
 
 const pages = readdirSync('.').filter(f => f.endsWith('.html'));
 const html = (f: string) => readFileSync(f, 'utf8');

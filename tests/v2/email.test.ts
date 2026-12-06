@@ -1,11 +1,11 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import * as schema from '../../src/db/schema';
-import type { Db } from '../../src/deps';
-import { deliverSignal } from '../../src/emails/deliverSignal';
-import { unsubscribeToken } from '../../src/emails/unsubscribe';
-import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers';
+import * as schema from '../../src/db/schema.js';
+import type { Db } from '../../src/deps.js';
+import { deliverSignal } from '../../src/emails/deliverSignal.js';
+import { unsubscribeToken } from '../../src/emails/unsubscribe.js';
+import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers.js';
 
 let client: PGlite;
 let db: Db;

@@ -2,13 +2,13 @@ import { createHmac } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import { createApp } from '../../src/app';
-import type { CheckoutRequest, Paystack } from '../../src/billing/paystack';
-import { PLANS } from '../../src/billing/plans';
-import * as schema from '../../src/db/schema';
-import type { Db, Deps } from '../../src/deps';
-import type { Mail, Mailer } from '../../src/services/mailer';
-import { memoryLimiter } from '../../src/services/rateLimit';
+import { createApp } from '../../src/app.js';
+import type { CheckoutRequest, Paystack } from '../../src/billing/paystack.js';
+import { PLANS } from '../../src/billing/plans.js';
+import * as schema from '../../src/db/schema.js';
+import type { Db, Deps } from '../../src/deps.js';
+import type { Mail, Mailer } from '../../src/services/mailer.js';
+import { memoryLimiter } from '../../src/services/rateLimit.js';
 
 export const PAYSTACK_TEST_SECRET = 'sk_test_fake_for_tests';
 

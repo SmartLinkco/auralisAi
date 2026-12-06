@@ -1,12 +1,12 @@
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import type { Paystack } from './billing/paystack';
-import type { Alert } from './lib/observe';
-import type { SmsSender } from './services/sms';
-import type * as schema from './db/schema';
-import type { SignalAI } from './signals/gemini';
-import type { MarketData } from './signals/marketData';
-import type { Mailer } from './services/mailer';
-import type { RateLimiter } from './services/rateLimit';
+import type { Paystack } from './billing/paystack.js';
+import type { Alert } from './lib/observe.js';
+import type { SmsSender } from './services/sms.js';
+import type * as schema from './db/schema.js';
+import type { SignalAI } from './signals/gemini.js';
+import type { MarketData } from './signals/marketData.js';
+import type { Mailer } from './services/mailer.js';
+import type { RateLimiter } from './services/rateLimit.js';
 
 /** Any Drizzle Postgres database (Neon HTTP in production, PGlite in tests). */
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;

@@ -1,5 +1,5 @@
-import { fetchWithRetry } from '../lib/retry';
-import { qualifyingDirection, type PairAnalysis, type Zone } from './smc';
+import { fetchWithRetry } from '../lib/retry.js';
+import { qualifyingDirection, type PairAnalysis, type Zone } from './smc.js';
 
 /** What the model proposes. Every number is checked afterwards; nothing here is trusted. */
 export interface AiProposal {

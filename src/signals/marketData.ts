@@ -1,6 +1,6 @@
-import { log } from '../lib/observe';
-import { fetchWithRetry } from '../lib/retry';
-import type { Candle } from './smc';
+import { log } from '../lib/observe.js';
+import { fetchWithRetry } from '../lib/retry.js';
+import type { Candle } from './smc.js';
 
 export const PAIRS = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'GBP/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'AUD/JPY'] as const;
 

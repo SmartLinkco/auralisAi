@@ -6,8 +6,8 @@
  *
  *   npx tsx --env-file=.env.local scripts/paystack-plans.ts
  */
-import { createPlan, listPlans } from '../src/billing/paystack';
-import { CURRENCY, PLANS } from '../src/billing/plans';
+import { createPlan, listPlans } from '../src/billing/paystack.js';
+import { CURRENCY, PLANS } from '../src/billing/plans.js';
 
 const key = process.env.PAYSTACK_SECRET_KEY;
 if (!key) throw new Error('PAYSTACK_SECRET_KEY is not set');

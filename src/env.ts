@@ -1,12 +1,12 @@
-import { paystackClient } from './billing/paystack';
-import { createDb } from './db/client';
-import { emailAlerts } from './lib/observe';
-import { kalertSms } from './services/sms';
-import { gemini } from './signals/gemini';
-import { twelveData } from './signals/marketData';
-import type { Db, Deps } from './deps';
-import { resendMailer } from './services/mailer';
-import { upstashLimiter } from './services/rateLimit';
+import { paystackClient } from './billing/paystack.js';
+import { createDb } from './db/client.js';
+import { emailAlerts } from './lib/observe.js';
+import { kalertSms } from './services/sms.js';
+import { gemini } from './signals/gemini.js';
+import { twelveData } from './signals/marketData.js';
+import type { Db, Deps } from './deps.js';
+import { resendMailer } from './services/mailer.js';
+import { upstashLimiter } from './services/rateLimit.js';
 
 function required(name: string) {
   const v = process.env[name];

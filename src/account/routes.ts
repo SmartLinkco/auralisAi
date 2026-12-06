@@ -9,10 +9,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import type { AuthEnv } from '../auth/routes';
-import { auditLog, sessions, signalOutcomes, signals, subscriptions, users } from '../db/schema';
-import type { Deps } from '../deps';
-import { log } from '../lib/observe';
+import type { AuthEnv } from '../auth/routes.js';
+import { auditLog, sessions, signalOutcomes, signals, subscriptions, users } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { log } from '../lib/observe.js';
 
 const enquirySchema = z.object({
   name: z.string().trim().min(1).max(100),

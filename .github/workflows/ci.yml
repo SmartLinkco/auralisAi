@@ -25,3 +25,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:legacy
+      # Vercel compiles each function file without bundling and runs it on plain Node ESM:
+      # load the compiled entry the same way, so an import Node can't resolve fails here.
+      - name: Function loads on plain Node
+        run: |
+          npx tsc --outDir .emitcheck --noEmit false
+          cp package.json .emitcheck/
+          node -e "import('./.emitcheck/api/v2/[...route].js').then(m => { if (typeof m.GET !== 'function') process.exit(1); console.log('ok') })"

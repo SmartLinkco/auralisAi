@@ -6,10 +6,10 @@
  *   npx tsx --env-file=.env.local scripts/signal-dry-run.ts --ignore-market-hours   (on a weekend:
  *     analyses the last trading session instead of stopping at "market closed")
  */
-import { depsFromEnv } from '../src/env';
-import { runSignalJob } from '../src/signals/job';
-import { isForexClosed, PAIRS } from '../src/signals/marketData';
-import { analysePair, qualifyingDirection, scoreSetup } from '../src/signals/smc';
+import { depsFromEnv } from '../src/env.js';
+import { runSignalJob } from '../src/signals/job.js';
+import { isForexClosed, PAIRS } from '../src/signals/marketData.js';
+import { analysePair, qualifyingDirection, scoreSetup } from '../src/signals/smc.js';
 
 process.env.RESEND_FROM ??= 'unused@invalid.example'; // nothing is emailed in a dry run
 const deps = depsFromEnv();

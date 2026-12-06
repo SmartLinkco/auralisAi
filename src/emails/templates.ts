@@ -2,7 +2,7 @@
  * Transactional and signal emails (P1-06). Plain text always; simple HTML for signals.
  * Everything that comes from users or the AI is escaped before it goes into HTML.
  */
-import type { Mail } from '../services/mailer';
+import type { Mail } from '../services/mailer.js';
 
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);

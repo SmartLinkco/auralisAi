@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/app';
-import type { Db } from '../../src/deps';
-import { emailAlerts } from '../../src/lib/observe';
-import { memoryLimiter } from '../../src/services/rateLimit';
-import type { Mail } from '../../src/services/mailer';
-import { runSignalJob } from '../../src/signals/job';
-import { createTestApp, createTestDb } from './helpers';
+import { createApp } from '../../src/app.js';
+import type { Db } from '../../src/deps.js';
+import { emailAlerts } from '../../src/lib/observe.js';
+import { memoryLimiter } from '../../src/services/rateLimit.js';
+import type { Mail } from '../../src/services/mailer.js';
+import { runSignalJob } from '../../src/signals/job.js';
+import { createTestApp, createTestDb } from './helpers.js';
 
 let db: Db;
 beforeAll(async () => {

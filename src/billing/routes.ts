@@ -22,13 +22,13 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import type { AuthEnv } from '../auth/routes';
-import { auditLog, subscriptions, users, webhookEvents } from '../db/schema';
-import type { Deps } from '../deps';
-import { log } from '../lib/observe';
-import { applyPayment } from './applyPayment';
-import { validPaystackSignature } from './paystack';
-import { CURRENCY, isBilling, PLANS, type Billing } from './plans';
+import type { AuthEnv } from '../auth/routes.js';
+import { auditLog, subscriptions, users, webhookEvents } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { log } from '../lib/observe.js';
+import { applyPayment } from './applyPayment.js';
+import { validPaystackSignature } from './paystack.js';
+import { CURRENCY, isBilling, PLANS, type Billing } from './plans.js';
 
 const checkoutSchema = z.object({ billing: z.enum(['monthly', 'annual']) });
 

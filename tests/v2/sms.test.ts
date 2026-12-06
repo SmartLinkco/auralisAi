@@ -1,10 +1,10 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as schema from '../../src/db/schema';
-import type { Db } from '../../src/deps';
-import { kalertSms, normalizePhone, SmsError, type SmsSender } from '../../src/services/sms';
-import { deliverSignalSms, signalSms } from '../../src/sms/deliverSms';
-import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers';
+import * as schema from '../../src/db/schema.js';
+import type { Db } from '../../src/deps.js';
+import { kalertSms, normalizePhone, SmsError, type SmsSender } from '../../src/services/sms.js';
+import { deliverSignalSms, signalSms } from '../../src/sms/deliverSms.js';
+import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers.js';
 
 let client: PGlite;
 let db: Db;

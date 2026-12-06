@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRON, scheduleRequest, SCHEDULE_ID } from '../../scripts/qstash-schedule';
+import { CRON, scheduleRequest, SCHEDULE_ID } from '../../scripts/qstash-schedule.js';
 
 describe('QStash schedule', () => {
   const req = scheduleRequest({ QSTASH_TOKEN: 'qtok', APP_URL: 'https://site.test/', CRON_SECRET: 'cs' });

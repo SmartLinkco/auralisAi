@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchWithRetry } from '../../src/lib/retry';
+import { fetchWithRetry } from '../../src/lib/retry.js';
 
 afterEach(() => vi.unstubAllGlobals());
 const noWait = async () => {};

@@ -6,7 +6,7 @@
  *
  * `request` asks Kalert to approve KALERT_SENDER_ID; approval is done by Kalert.
  */
-import { KALERT_URL } from '../src/services/sms';
+import { KALERT_URL } from '../src/services/sms.js';
 
 const key = process.env.KALERT_API_KEY;
 const sender = process.env.KALERT_SENDER_ID;

@@ -6,10 +6,10 @@
  * nobody is texted twice; claims of a batch that fails are released.
  */
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import { signalDeliveries, signals, subscriptions, users } from '../db/schema';
-import type { Deps } from '../deps';
-import { log } from '../lib/observe';
-import { normalizePhone } from '../services/sms';
+import { signalDeliveries, signals, subscriptions, users } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { log } from '../lib/observe.js';
+import { normalizePhone } from '../services/sms.js';
 
 const BATCH = 100; // Kalert allows 100 requests a minute; one batch is one request
 

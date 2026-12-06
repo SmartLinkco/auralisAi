@@ -15,14 +15,14 @@
  * nothing else went out that day. (Apps Script sent a random tip on every run without a setup.)
  */
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { auditLog, signals } from '../db/schema';
-import type { Deps } from '../deps';
-import { deliverSignal, type DeliveryResult } from '../emails/deliverSignal';
-import { deliverSignalSms, type SmsDeliveryResult } from '../sms/deliverSms';
-import { RejectedSignal, validateTradeLevels } from './levels';
-import { isForexClosed, PAIRS } from './marketData';
-import { analysePair, confirmSetup, MIN_SETUP_SCORE, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc';
-import { TIPS } from './tips';
+import { auditLog, signals } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { deliverSignal, type DeliveryResult } from '../emails/deliverSignal.js';
+import { deliverSignalSms, type SmsDeliveryResult } from '../sms/deliverSms.js';
+import { RejectedSignal, validateTradeLevels } from './levels.js';
+import { isForexClosed, PAIRS } from './marketData.js';
+import { analysePair, confirmSetup, MIN_SETUP_SCORE, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc.js';
+import { TIPS } from './tips.js';
 
 export const SIGNAL_GAP_HOURS = 4;
 export const MAX_DATA_AGE_HOURS = 3;
