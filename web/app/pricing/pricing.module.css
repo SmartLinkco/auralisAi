@@ -1,0 +1,276 @@
+.head {
+  padding-top: clamp(64px, 8vw, 112px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--s-4);
+}
+
+.head h1 {
+  max-width: 14ch;
+}
+
+.toggle {
+  display: inline-flex;
+  margin-top: var(--s-4);
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 560;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.toggle button[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.save {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--buy);
+}
+
+/* Plans sit on the colour field: the field spans behind the middle of the row. */
+.stage {
+  position: relative;
+  margin-top: var(--s-7);
+  padding-block: var(--s-7);
+}
+
+.field {
+  position: absolute;
+  inset: 0 calc(var(--gutter) * -1 + 8vw);
+  border-radius: var(--r-xl);
+  background: var(--field);
+}
+
+.plans {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4);
+  max-width: 1080px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-6);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
+
+.plan h2 {
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+}
+
+.premium {
+  box-shadow: var(--shadow-lg);
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 2.25rem;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.per {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--ink-3);
+  letter-spacing: 0;
+}
+
+.for {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  min-height: 3em;
+}
+
+.plan ul {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: var(--s-4) 0 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: var(--s-3);
+  font-size: 0.9375rem;
+}
+
+.plan li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.plan li svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--buy);
+}
+
+.section {
+  padding-top: clamp(80px, 9vw, 128px);
+}
+
+.h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+  margin-bottom: var(--s-6);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.table th,
+.table td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.table tr:last-child th,
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table thead th {
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+.table tbody th {
+  font-weight: 450;
+  color: var(--ink);
+}
+
+.table td {
+  color: var(--ink-2);
+  width: 24%;
+}
+
+.yes {
+  color: var(--buy);
+}
+
+.no {
+  color: var(--ink-3);
+}
+
+.faqWrap {
+  max-width: 860px;
+}
+
+.faq {
+  border-top: 1px solid var(--line);
+}
+
+.faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+.faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-5) 0;
+  font-weight: 580;
+  font-size: 1.0625rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary::after {
+  content: '+';
+  font-weight: 400;
+  font-size: 1.375rem;
+  line-height: 1;
+  color: var(--ink-3);
+  transition: transform 200ms var(--ease-out);
+}
+
+.faq details[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.faq p {
+  padding-bottom: var(--s-5);
+  color: var(--ink-2);
+  max-width: 65ch;
+}
+
+.broker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-5);
+  padding: var(--s-6);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.broker p {
+  max-width: 62ch;
+  color: var(--ink-2);
+}
+
+.broker strong {
+  color: var(--ink);
+}
+
+@media (max-width: 900px) {
+  .plans {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+  }
+
+  .field {
+    inset: 0 0;
+  }
+
+  .broker {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

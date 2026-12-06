@@ -1,0 +1,348 @@
+/* Product surfaces: the dashboard window and the SMS card, shown on marketing pages. */
+
+.window {
+  container-type: inline-size;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.chrome span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.chrome em {
+  margin-left: 12px;
+  font-style: normal;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1.05fr) minmax(0, 1fr);
+  min-height: 380px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.sideBrand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  color: var(--ink);
+  padding: 4px 8px 14px;
+}
+
+.side > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+}
+
+.side .sideOn {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  font-weight: 560;
+}
+
+.side .plan {
+  margin-top: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-3);
+  justify-content: center;
+}
+
+.list {
+  border-right: 1px solid var(--line);
+  padding: 14px 0;
+}
+
+.listHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 16px 10px;
+}
+
+.example {
+  font-size: 0.6875rem;
+  color: var(--ink-3);
+}
+
+.list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 46px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+.row[aria-pressed='true'] {
+  background: var(--surface-3);
+}
+
+.rowPair {
+  font-weight: 600;
+}
+
+.rowEntry {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.rowTime {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  width: 3.2em;
+  text-align: right;
+}
+
+.detail {
+  padding: 16px 18px;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+
+.detailHead :global(.pill) {
+  margin-left: auto;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin: 0;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.levels div {
+  background: var(--surface);
+  padding: 10px 12px;
+}
+
+.levels dt {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.levels dd {
+  margin: 2px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 560;
+}
+
+.levelsLg dd {
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+}
+
+.levelsLg div {
+  padding: 16px 20px;
+}
+
+.levelsLg dt {
+  font-size: 0.8125rem;
+}
+
+.sl {
+  color: var(--sell);
+}
+
+.tp {
+  color: var(--buy);
+}
+
+.conf {
+  display: grid;
+  gap: 6px;
+}
+
+.confTop {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transition: width 400ms var(--ease-out);
+}
+
+.reasons > span {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.reasons ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reasons li {
+  font-size: 0.75rem;
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+/* SMS card */
+.sms {
+  margin: 0;
+  width: 320px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+.smsHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.smsIcon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.smsTime {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 0.75rem;
+}
+
+.smsBody {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .sms {
+    width: min(320px, 86vw);
+  }
+}
+
+.lbl {
+  font-style: normal;
+}
+
+/* Narrow windows (the hero on desktop) fold the sidebar into an icon rail, keeping the levels readable. */
+@container (max-width: 760px) {
+  .app {
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .side {
+    align-items: center;
+    padding: 14px 6px;
+  }
+
+  .sideBrand {
+    padding: 4px 0 14px;
+  }
+
+  .lbl,
+  .side .plan {
+    display: none;
+  }
+}
+
+@container (max-width: 520px) {
+  .app {
+    grid-template-columns: 1fr;
+  }
+
+  .list,
+  .side {
+    display: none;
+  }
+}

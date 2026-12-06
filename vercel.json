@@ -1,6 +1,8 @@
 {
-  "buildCommand": "node scripts/build-static.mjs",
+  "installCommand": "npm ci && npm ci --prefix web",
+  "buildCommand": "npm run build --prefix web && node scripts/build-static.mjs",
   "outputDirectory": "public",
+  "cleanUrls": true,
   "functions": {
     "api/v2/index.ts": {
       "maxDuration": 60

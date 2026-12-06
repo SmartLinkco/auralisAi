@@ -1,0 +1,776 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T21:01:51.427Z",
+  "title": "Design System: Auralis AI",
+  "extensions": {
+    "colorMeta": {
+      "field-cyan": {
+        "role": "primary",
+        "displayName": "Aurora Cyan",
+        "canonical": "#33c9ef",
+        "tonalRamp": [
+          "oklch(15% 0.059 220)",
+          "oklch(25% 0.059 220)",
+          "oklch(35% 0.130 220)",
+          "oklch(48% 0.130 220)",
+          "oklch(60% 0.130 220)",
+          "oklch(72% 0.130 220)",
+          "oklch(85% 0.130 220)",
+          "oklch(95% 0.059 220)"
+        ]
+      },
+      "field-periwinkle": {
+        "role": "primary",
+        "displayName": "Aurora Periwinkle",
+        "canonical": "#5f7cf2",
+        "tonalRamp": [
+          "oklch(15% 0.077 270)",
+          "oklch(25% 0.077 270)",
+          "oklch(35% 0.170 270)",
+          "oklch(48% 0.170 270)",
+          "oklch(60% 0.170 270)",
+          "oklch(72% 0.170 270)",
+          "oklch(85% 0.170 270)",
+          "oklch(95% 0.077 270)"
+        ]
+      },
+      "field-violet": {
+        "role": "primary",
+        "displayName": "Aurora Violet",
+        "canonical": "#7d5cf0",
+        "tonalRamp": [
+          "oklch(15% 0.090 285)",
+          "oklch(25% 0.090 285)",
+          "oklch(35% 0.200 285)",
+          "oklch(48% 0.200 285)",
+          "oklch(60% 0.200 285)",
+          "oklch(72% 0.200 285)",
+          "oklch(85% 0.200 285)",
+          "oklch(95% 0.090 285)"
+        ]
+      },
+      "field-lilac": {
+        "role": "primary",
+        "displayName": "Aurora Lilac",
+        "canonical": "#b9adff",
+        "tonalRamp": [
+          "oklch(15% 0.054 290)",
+          "oklch(25% 0.054 290)",
+          "oklch(35% 0.120 290)",
+          "oklch(48% 0.120 290)",
+          "oklch(60% 0.120 290)",
+          "oklch(72% 0.120 290)",
+          "oklch(85% 0.120 290)",
+          "oklch(95% 0.054 290)"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cool Paper",
+        "canonical": "#f7f8fc",
+        "tonalRamp": [
+          "oklch(15% 0.005 275)",
+          "oklch(25% 0.005 275)",
+          "oklch(35% 0.012 275)",
+          "oklch(48% 0.012 275)",
+          "oklch(60% 0.012 275)",
+          "oklch(72% 0.012 275)",
+          "oklch(85% 0.012 275)",
+          "oklch(95% 0.005 275)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.005 275)",
+          "oklch(25% 0.005 275)",
+          "oklch(35% 0.010 275)",
+          "oklch(48% 0.010 275)",
+          "oklch(60% 0.010 275)",
+          "oklch(72% 0.010 275)",
+          "oklch(85% 0.010 275)",
+          "oklch(95% 0.005 275)"
+        ]
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#f1f3f9",
+        "tonalRamp": [
+          "oklch(15% 0.007 275)",
+          "oklch(25% 0.007 275)",
+          "oklch(35% 0.015 275)",
+          "oklch(48% 0.015 275)",
+          "oklch(60% 0.015 275)",
+          "oklch(72% 0.015 275)",
+          "oklch(85% 0.015 275)",
+          "oklch(95% 0.007 275)"
+        ]
+      },
+      "surface-3": {
+        "role": "neutral",
+        "displayName": "Haze",
+        "canonical": "#e8ebf4",
+        "tonalRamp": [
+          "oklch(15% 0.009 275)",
+          "oklch(25% 0.009 275)",
+          "oklch(35% 0.020 275)",
+          "oklch(48% 0.020 275)",
+          "oklch(60% 0.020 275)",
+          "oklch(72% 0.020 275)",
+          "oklch(85% 0.020 275)",
+          "oklch(95% 0.009 275)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Deep Navy Ink",
+        "canonical": "#0d1330",
+        "tonalRamp": [
+          "oklch(15% 0.027 275)",
+          "oklch(25% 0.027 275)",
+          "oklch(35% 0.060 275)",
+          "oklch(48% 0.060 275)",
+          "oklch(60% 0.060 275)",
+          "oklch(72% 0.060 275)",
+          "oklch(85% 0.060 275)",
+          "oklch(95% 0.027 275)"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#454d6b",
+        "tonalRamp": [
+          "oklch(15% 0.023 275)",
+          "oklch(25% 0.023 275)",
+          "oklch(35% 0.050 275)",
+          "oklch(48% 0.050 275)",
+          "oklch(60% 0.050 275)",
+          "oklch(72% 0.050 275)",
+          "oklch(85% 0.050 275)",
+          "oklch(95% 0.023 275)"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#5c6484",
+        "tonalRamp": [
+          "oklch(15% 0.023 275)",
+          "oklch(25% 0.023 275)",
+          "oklch(35% 0.050 275)",
+          "oklch(48% 0.050 275)",
+          "oklch(60% 0.050 275)",
+          "oklch(72% 0.050 275)",
+          "oklch(85% 0.050 275)",
+          "oklch(95% 0.023 275)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e3e6f0",
+        "tonalRamp": [
+          "oklch(15% 0.007 275)",
+          "oklch(25% 0.007 275)",
+          "oklch(35% 0.015 275)",
+          "oklch(48% 0.015 275)",
+          "oklch(60% 0.015 275)",
+          "oklch(72% 0.015 275)",
+          "oklch(85% 0.015 275)",
+          "oklch(95% 0.007 275)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#c9cee0",
+        "tonalRamp": [
+          "oklch(15% 0.011 275)",
+          "oklch(25% 0.011 275)",
+          "oklch(35% 0.025 275)",
+          "oklch(48% 0.025 275)",
+          "oklch(60% 0.025 275)",
+          "oklch(72% 0.025 275)",
+          "oklch(85% 0.025 275)",
+          "oklch(95% 0.011 275)"
+        ]
+      },
+      "link": {
+        "role": "secondary",
+        "displayName": "Signal Blue",
+        "canonical": "#3346d3",
+        "tonalRamp": [
+          "oklch(15% 0.090 270)",
+          "oklch(25% 0.090 270)",
+          "oklch(35% 0.200 270)",
+          "oklch(48% 0.200 270)",
+          "oklch(60% 0.200 270)",
+          "oklch(72% 0.200 270)",
+          "oklch(85% 0.200 270)",
+          "oklch(95% 0.090 270)"
+        ]
+      },
+      "button-hover": {
+        "role": "neutral",
+        "displayName": "Navy Hover",
+        "canonical": "#222a52",
+        "tonalRamp": [
+          "oklch(15% 0.032 275)",
+          "oklch(25% 0.032 275)",
+          "oklch(35% 0.070 275)",
+          "oklch(48% 0.070 275)",
+          "oklch(60% 0.070 275)",
+          "oklch(72% 0.070 275)",
+          "oklch(85% 0.070 275)",
+          "oklch(95% 0.032 275)"
+        ]
+      },
+      "buy": {
+        "role": "semantic",
+        "displayName": "Buy Green",
+        "canonical": "#0c7a4c",
+        "tonalRamp": [
+          "oklch(15% 0.054 160)",
+          "oklch(25% 0.054 160)",
+          "oklch(35% 0.120 160)",
+          "oklch(48% 0.120 160)",
+          "oklch(60% 0.120 160)",
+          "oklch(72% 0.120 160)",
+          "oklch(85% 0.120 160)",
+          "oklch(95% 0.054 160)"
+        ]
+      },
+      "buy-bg": {
+        "role": "semantic",
+        "displayName": "Buy Tint",
+        "canonical": "#e4f5ec",
+        "tonalRamp": [
+          "oklch(15% 0.018 160)",
+          "oklch(25% 0.018 160)",
+          "oklch(35% 0.040 160)",
+          "oklch(48% 0.040 160)",
+          "oklch(60% 0.040 160)",
+          "oklch(72% 0.040 160)",
+          "oklch(85% 0.040 160)",
+          "oklch(95% 0.018 160)"
+        ]
+      },
+      "sell": {
+        "role": "semantic",
+        "displayName": "Sell Red",
+        "canonical": "#c2321f",
+        "tonalRamp": [
+          "oklch(15% 0.077 30)",
+          "oklch(25% 0.077 30)",
+          "oklch(35% 0.170 30)",
+          "oklch(48% 0.170 30)",
+          "oklch(60% 0.170 30)",
+          "oklch(72% 0.170 30)",
+          "oklch(85% 0.170 30)",
+          "oklch(95% 0.077 30)"
+        ]
+      },
+      "sell-bg": {
+        "role": "semantic",
+        "displayName": "Sell Tint",
+        "canonical": "#fbe9e6",
+        "tonalRamp": [
+          "oklch(15% 0.013 30)",
+          "oklch(25% 0.013 30)",
+          "oklch(35% 0.030 30)",
+          "oklch(48% 0.030 30)",
+          "oklch(60% 0.030 30)",
+          "oklch(72% 0.030 30)",
+          "oklch(85% 0.030 30)",
+          "oklch(95% 0.013 30)"
+        ]
+      },
+      "warn": {
+        "role": "semantic",
+        "displayName": "Amber",
+        "canonical": "#8a5a00",
+        "tonalRamp": [
+          "oklch(15% 0.054 75)",
+          "oklch(25% 0.054 75)",
+          "oklch(35% 0.120 75)",
+          "oklch(48% 0.120 75)",
+          "oklch(60% 0.120 75)",
+          "oklch(72% 0.120 75)",
+          "oklch(85% 0.120 75)",
+          "oklch(95% 0.054 75)"
+        ]
+      },
+      "warn-bg": {
+        "role": "semantic",
+        "displayName": "Amber Tint",
+        "canonical": "#fff4d6",
+        "tonalRamp": [
+          "oklch(15% 0.023 85)",
+          "oklch(25% 0.023 85)",
+          "oklch(35% 0.050 85)",
+          "oklch(48% 0.050 85)",
+          "oklch(60% 0.050 85)",
+          "oklch(72% 0.050 85)",
+          "oklch(85% 0.050 85)",
+          "oklch(95% 0.023 85)"
+        ]
+      },
+      "dark-ground": {
+        "role": "neutral",
+        "displayName": "Midnight Navy (dark ground)",
+        "canonical": "#0a0f24",
+        "tonalRamp": [
+          "oklch(15% 0.023 275)",
+          "oklch(25% 0.023 275)",
+          "oklch(35% 0.050 275)",
+          "oklch(48% 0.050 275)",
+          "oklch(60% 0.050 275)",
+          "oklch(72% 0.050 275)",
+          "oklch(85% 0.050 275)",
+          "oklch(95% 0.023 275)"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#111831",
+        "tonalRamp": [
+          "oklch(15% 0.023 275)",
+          "oklch(25% 0.023 275)",
+          "oklch(35% 0.050 275)",
+          "oklch(48% 0.050 275)",
+          "oklch(60% 0.050 275)",
+          "oklch(72% 0.050 275)",
+          "oklch(85% 0.050 275)",
+          "oklch(95% 0.023 275)"
+        ]
+      },
+      "dark-surface-2": {
+        "role": "neutral",
+        "displayName": "Night Mist",
+        "canonical": "#161f3d",
+        "tonalRamp": [
+          "oklch(15% 0.025 275)",
+          "oklch(25% 0.025 275)",
+          "oklch(35% 0.055 275)",
+          "oklch(48% 0.055 275)",
+          "oklch(60% 0.055 275)",
+          "oklch(72% 0.055 275)",
+          "oklch(85% 0.055 275)",
+          "oklch(95% 0.025 275)"
+        ]
+      },
+      "dark-surface-3": {
+        "role": "neutral",
+        "displayName": "Night Haze",
+        "canonical": "#1d2749",
+        "tonalRamp": [
+          "oklch(15% 0.027 275)",
+          "oklch(25% 0.027 275)",
+          "oklch(35% 0.060 275)",
+          "oklch(48% 0.060 275)",
+          "oklch(60% 0.060 275)",
+          "oklch(72% 0.060 275)",
+          "oklch(85% 0.060 275)",
+          "oklch(95% 0.027 275)"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Moon Ink",
+        "canonical": "#f2f4fb",
+        "tonalRamp": [
+          "oklch(15% 0.005 275)",
+          "oklch(25% 0.005 275)",
+          "oklch(35% 0.010 275)",
+          "oklch(48% 0.010 275)",
+          "oklch(60% 0.010 275)",
+          "oklch(72% 0.010 275)",
+          "oklch(85% 0.010 275)",
+          "oklch(95% 0.005 275)"
+        ]
+      },
+      "dark-ink-2": {
+        "role": "neutral",
+        "displayName": "Moon Slate",
+        "canonical": "#b6bdd5",
+        "tonalRamp": [
+          "oklch(15% 0.013 275)",
+          "oklch(25% 0.013 275)",
+          "oklch(35% 0.030 275)",
+          "oklch(48% 0.030 275)",
+          "oklch(60% 0.030 275)",
+          "oklch(72% 0.030 275)",
+          "oklch(85% 0.030 275)",
+          "oklch(95% 0.013 275)"
+        ]
+      },
+      "dark-ink-3": {
+        "role": "neutral",
+        "displayName": "Moon Muted",
+        "canonical": "#959dbb",
+        "tonalRamp": [
+          "oklch(15% 0.018 275)",
+          "oklch(25% 0.018 275)",
+          "oklch(35% 0.040 275)",
+          "oklch(48% 0.040 275)",
+          "oklch(60% 0.040 275)",
+          "oklch(72% 0.040 275)",
+          "oklch(85% 0.040 275)",
+          "oklch(95% 0.018 275)"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "Night Hairline",
+        "canonical": "#222b4b",
+        "tonalRamp": [
+          "oklch(15% 0.023 275)",
+          "oklch(25% 0.023 275)",
+          "oklch(35% 0.050 275)",
+          "oklch(48% 0.050 275)",
+          "oklch(60% 0.050 275)",
+          "oklch(72% 0.050 275)",
+          "oklch(85% 0.050 275)",
+          "oklch(95% 0.023 275)"
+        ]
+      },
+      "dark-line-strong": {
+        "role": "neutral",
+        "displayName": "Night Strong Hairline",
+        "canonical": "#323d63",
+        "tonalRamp": [
+          "oklch(15% 0.027 275)",
+          "oklch(25% 0.027 275)",
+          "oklch(35% 0.060 275)",
+          "oklch(48% 0.060 275)",
+          "oklch(60% 0.060 275)",
+          "oklch(72% 0.060 275)",
+          "oklch(85% 0.060 275)",
+          "oklch(95% 0.027 275)"
+        ]
+      },
+      "dark-link": {
+        "role": "secondary",
+        "displayName": "Signal Blue (dark)",
+        "canonical": "#9aabff",
+        "tonalRamp": [
+          "oklch(15% 0.063 275)",
+          "oklch(25% 0.063 275)",
+          "oklch(35% 0.140 275)",
+          "oklch(48% 0.140 275)",
+          "oklch(60% 0.140 275)",
+          "oklch(72% 0.140 275)",
+          "oklch(85% 0.140 275)",
+          "oklch(95% 0.063 275)"
+        ]
+      },
+      "dark-button-hover": {
+        "role": "neutral",
+        "displayName": "Moon Hover",
+        "canonical": "#d9def0",
+        "tonalRamp": [
+          "oklch(15% 0.009 275)",
+          "oklch(25% 0.009 275)",
+          "oklch(35% 0.020 275)",
+          "oklch(48% 0.020 275)",
+          "oklch(60% 0.020 275)",
+          "oklch(72% 0.020 275)",
+          "oklch(85% 0.020 275)",
+          "oklch(95% 0.009 275)"
+        ]
+      },
+      "dark-buy": {
+        "role": "semantic",
+        "displayName": "Buy Green (dark)",
+        "canonical": "#45d99a",
+        "tonalRamp": [
+          "oklch(15% 0.068 160)",
+          "oklch(25% 0.068 160)",
+          "oklch(35% 0.150 160)",
+          "oklch(48% 0.150 160)",
+          "oklch(60% 0.150 160)",
+          "oklch(72% 0.150 160)",
+          "oklch(85% 0.150 160)",
+          "oklch(95% 0.068 160)"
+        ]
+      },
+      "dark-sell": {
+        "role": "semantic",
+        "displayName": "Sell Red (dark)",
+        "canonical": "#ff8070",
+        "tonalRamp": [
+          "oklch(15% 0.068 30)",
+          "oklch(25% 0.068 30)",
+          "oklch(35% 0.150 30)",
+          "oklch(48% 0.150 30)",
+          "oklch(60% 0.150 30)",
+          "oklch(72% 0.150 30)",
+          "oklch(85% 0.150 30)",
+          "oklch(95% 0.068 30)"
+        ]
+      },
+      "dark-warn": {
+        "role": "semantic",
+        "displayName": "Amber (dark)",
+        "canonical": "#ffc95c",
+        "tonalRamp": [
+          "oklch(15% 0.063 80)",
+          "oklch(25% 0.063 80)",
+          "oklch(35% 0.140 80)",
+          "oklch(48% 0.140 80)",
+          "oklch(60% 0.140 80)",
+          "oklch(72% 0.140 80)",
+          "oklch(85% 0.140 80)",
+          "oklch(95% 0.063 80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The one H1 per page; inner pages use clamp(2.25rem, 4.4vw, 3.75rem) capped at 18ch."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section H2s, capped near 16-20ch."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "H3s, dialog titles, timeline steps."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "One short paragraph under a heading, ink-2, max 34em."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text; prose capped at 70ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, legends, footer column heads."
+      },
+      "numeric": {
+        "displayName": "Numeric (Geist Mono)",
+        "purpose": "Market numbers only: entry, stop loss, take profit, pips, clock times."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 2px rgba(13,19,48,0.06), 0 2px 6px -2px rgba(13,19,48,0.08)",
+        "dark": "0 1px 2px rgba(0,0,0,0.3)",
+        "purpose": "Primary button, selected sidebar item."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 2px 4px rgba(13,19,48,0.04), 0 12px 28px -10px rgba(13,19,48,0.18)",
+        "dark": "0 2px 4px rgba(0,0,0,0.2), 0 12px 28px -10px rgba(0,0,0,0.55)",
+        "purpose": "Featured plan, anatomy card, channel previews, toasts."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 4px 8px rgba(13,19,48,0.04), 0 40px 80px -24px rgba(13,19,48,0.38)",
+        "dark": "0 4px 8px rgba(0,0,0,0.25), 0 40px 80px -24px rgba(0,0,0,0.75)",
+        "purpose": "Product windows on the field, SMS card, dialogs."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent)",
+        "purpose": "Input focus, with the border turning focus blue."
+      }
+    ],
+    "gradients": [
+      {
+        "name": "field",
+        "value": "radial-gradient(120% 95% at 18% 8%, #33c9ef 0%, #5f7cf2 46%, #7d5cf0 76%, #b9adff 100%)",
+        "dark": "radial-gradient(120% 95% at 18% 8%, #1c9fcc 0%, #4458d8 46%, #6440d6 76%, #8b78f0 100%)",
+        "purpose": "The one colour field per page."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The only easing; all state changes and entrances."
+      },
+      {
+        "name": "state",
+        "value": "140-200ms",
+        "purpose": "Hover, border, background and press transitions."
+      },
+      {
+        "name": "dialog-in",
+        "value": "260ms; from opacity 0, translateY(8px) scale(0.98)",
+        "purpose": "Dialogs and toasts (240ms)."
+      },
+      {
+        "name": "hero-entrance",
+        "value": "window rise 900ms; SMS deliver 700ms after 650ms",
+        "purpose": "One orchestrated entrance per page; removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "product-narrow",
+        "value": "520px (container)"
+      },
+      {
+        "name": "stack",
+        "value": "560px"
+      },
+      {
+        "name": "hero-stack",
+        "value": "760px"
+      },
+      {
+        "name": "footer",
+        "value": "800px"
+      },
+      {
+        "name": "nav-and-dashboard",
+        "value": "900px"
+      },
+      {
+        "name": "grids",
+        "value": "980px"
+      },
+      {
+        "name": "hero-split",
+        "value": "1180px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid ink pill; the main action on every surface (white pill in dark).",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Start free <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 24px;border-radius:999px;border:1px solid transparent;font-family:var(--font-sans);font-size:0.9375rem;font-weight:560;line-height:1;cursor:pointer;transition:background-color 160ms cubic-bezier(0.16,1,0.3,1),border-color 160ms cubic-bezier(0.16,1,0.3,1),transform 160ms cubic-bezier(0.16,1,0.3,1)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#3346d3);outline-offset:3px}.ds-btn-primary{background:var(--btn-bg,#0d1330);color:var(--btn-ink,#fff);box-shadow:var(--shadow-sm,0 1px 2px rgba(13,19,48,.06),0 2px 6px -2px rgba(13,19,48,.08))}.ds-btn-primary:hover{background:var(--btn-hover,#222a52)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Surface pill with strong hairline; the paired second action.",
+      "html": "<button class=\"ds-btn-secondary\">See Premium, GHS 299/month</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;min-height:44px;padding:0 24px;border-radius:999px;background:var(--surface,#fff);color:var(--ink,#0d1330);border:1px solid var(--line-strong,#c9cee0);font-size:0.9375rem;font-weight:560;cursor:pointer;transition:border-color 160ms cubic-bezier(0.16,1,0.3,1)}.ds-btn-secondary:hover{border-color:var(--ink-3,#5c6484)}.ds-btn-secondary:focus-visible{outline:2px solid var(--focus,#3346d3);outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet text action such as Log in.",
+      "html": "<button class=\"ds-btn-ghost\">Log in</button>",
+      "css": ".ds-btn-ghost{min-height:44px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--ink-2,#454d6b);font-size:0.9375rem;font-weight:560;cursor:pointer}.ds-btn-ghost:hover{background:var(--surface-2,#f1f3f9);color:var(--ink,#0d1330)}.ds-btn-ghost:focus-visible{outline:2px solid var(--focus,#3346d3);outline-offset:3px}"
+    },
+    {
+      "name": "Text Field and Select",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "12px-radius field with label and hint; select uses the themed --chevron.",
+      "html": "<label class=\"ds-field\"><span>Email</span><input class=\"ds-input\" placeholder=\"you@example.com\"><select class=\"ds-input ds-select\"><option>Broker</option></select></label>",
+      "css": ".ds-field{display:grid;gap:6px}.ds-field span{font-size:0.875rem;font-weight:560;color:var(--ink,#0d1330)}.ds-input{width:100%;min-height:46px;padding:0 16px;background:var(--surface,#fff);border:1px solid var(--line-strong,#c9cee0);border-radius:12px;font-size:1rem;color:var(--ink,#0d1330);transition:border-color 140ms cubic-bezier(0.16,1,0.3,1),box-shadow 140ms cubic-bezier(0.16,1,0.3,1)}.ds-input::placeholder{color:var(--ink-3,#5c6484)}.ds-input:hover{border-color:var(--ink-3,#5c6484)}.ds-input:focus{outline:none;border-color:var(--focus,#3346d3);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus,#3346d3) 22%,transparent)}.ds-select{appearance:none;padding-right:40px;background-image:var(--chevron);background-repeat:no-repeat;background-position:right 14px center;background-size:16px}"
+    },
+    {
+      "name": "Header Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Sticky translucent header with pill links; current page in ink.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Signals</a><a href=\"#\">Pricing</a><a href=\"#\">How to trade</a><a href=\"#\">Enterprise</a></nav>",
+      "css": ".ds-nav{display:flex;gap:4px;padding:14px 0;background:color-mix(in srgb,var(--bg,#f7f8fc) 86%,transparent);backdrop-filter:saturate(1.4) blur(14px)}.ds-nav a{padding:8px 12px;border-radius:999px;color:var(--ink-2,#454d6b);font-size:0.9375rem;text-decoration:none}.ds-nav a:hover{color:var(--ink,#0d1330);background:var(--surface-2,#f1f3f9)}.ds-nav a[aria-current=\"page\"]{color:var(--ink,#0d1330);font-weight:560}.ds-nav a:focus-visible{outline:2px solid var(--focus,#3346d3);outline-offset:3px}"
+    },
+    {
+      "name": "Direction Badge and Status Pill",
+      "kind": "chip",
+      "refersTo": "badge-buy",
+      "description": "BUY/SELL semantic badges and the live status pill.",
+      "html": "<span class=\"ds-dir ds-buy\">BUY</span> <span class=\"ds-dir ds-sell\">SELL</span> <span class=\"ds-pill\"><i></i>Live</span>",
+      "css": ".ds-dir{display:inline-flex;padding:2px 8px;border-radius:6px;font-size:0.75rem;font-weight:650;letter-spacing:0.02em}.ds-buy{color:var(--buy,#0c7a4c);background:var(--buy-bg,#e4f5ec)}.ds-sell{color:var(--sell,#c2321f);background:var(--sell-bg,#fbe9e6)}.ds-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:0.8125rem;font-weight:560;background:var(--surface-2,#f1f3f9);color:var(--ink-2,#454d6b)}.ds-pill i{width:7px;height:7px;border-radius:50%;background:var(--buy,#0c7a4c)}"
+    },
+    {
+      "name": "Signal Levels",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Signature 2x2 hairline-gapped levels block with mono numbers.",
+      "html": "<dl class=\"ds-levels\"><div><dt>Entry</dt><dd>174.076</dd></div><div><dt>Stop loss</dt><dd class=\"ds-sl\">174.160</dd></div><div><dt>Take profit</dt><dd class=\"ds-tp\">173.467</dd></div><div><dt>Risk : reward</dt><dd>1 : 7.2</dd></div></dl>",
+      "css": ".ds-levels{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:0;max-width:360px;background:var(--line,#e3e6f0);border:1px solid var(--line,#e3e6f0);border-radius:12px;overflow:hidden}.ds-levels div{background:var(--surface,#fff);padding:16px 20px}.ds-levels dt{font-size:0.8125rem;color:var(--ink-3,#5c6484)}.ds-levels dd{margin:2px 0 0;font-family:var(--font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-size:1.5rem;font-weight:560;color:var(--ink,#0d1330)}.ds-sl{color:var(--sell,#c2321f)!important}.ds-tp{color:var(--buy,#0c7a4c)!important}"
+    },
+    {
+      "name": "SMS Card on the Field",
+      "kind": "custom",
+      "refersTo": "colour-field",
+      "description": "Signature: the one aurora field with a floating SMS card.",
+      "html": "<div class=\"ds-field-bg\"><figure class=\"ds-sms\"><div class=\"ds-sms-head\"><b>AuralisAI</b><span>now</span></div><p>Auralis SELL EUR/JPY @174.076 SL 174.160 TP 173.467 Conf 92%. Not advice; trade at your own risk.</p></figure></div>",
+      "css": ".ds-field-bg{padding:40px;border-radius:28px;background:var(--field,radial-gradient(120% 95% at 18% 8%,#33c9ef 0%,#5f7cf2 46%,#7d5cf0 76%,#b9adff 100%))}.ds-sms{margin:0;width:320px;padding:14px 16px;border-radius:20px;background:color-mix(in srgb,var(--surface,#fff) 94%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line,#e3e6f0);box-shadow:var(--shadow-lg,0 4px 8px rgba(13,19,48,.04),0 40px 80px -24px rgba(13,19,48,.38))}.ds-sms-head{display:flex;justify-content:space-between;font-size:0.8125rem;color:var(--ink,#0d1330)}.ds-sms-head span{color:var(--ink-3,#5c6484);font-size:0.75rem}.ds-sms p{margin:8px 0 0;font-size:0.875rem;line-height:1.45;color:var(--ink,#0d1330)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Aurora",
+    "overview": "The product proves itself. Real product surfaces (the dashboard window, a signal's levels, the SMS as it lands) sit on one large rounded colour field taken from the Auralis logo, cyan through periwinkle to violet. Around that field everything is quiet: a cool near-white ground (or deep navy in dark), navy ink, hairline borders, soft layered shadow under white surfaces, and pill-shaped buttons in solid ink. The field gives the page its colour; the interface itself stays neutral.\n\nThe register is a calm premium fintech, closer to a payments company than a trading terminal. Density is generous on marketing pages (sections 96 to 160px apart) and comfortable in the dashboard. Numbers are always the point: prices are set in Geist Mono with tabular figures so levels line up and read at a glance. Colour carries meaning only in two places: BUY green and SELL red as semantic labels and levels, and the field as the page's single atmospheric moment.\n\nBoth themes are first-class. Light is the default; dark swaps every token under `[data-theme='dark']`, including a deeper field, a lighter link, an inverted button (white pill, navy text), heavier shadows and a re-tinted select chevron.",
+    "keyCharacteristics": [
+      "One cyan to violet field per page, behind product surfaces only.",
+      "Ink-solid pill buttons; no coloured or gradient buttons.",
+      "White product surfaces with soft, layered navy-tinted shadow and 1px hairlines.",
+      "Geist for words, Geist Mono with tabular numerals for market prices.",
+      "Green and red reserved for BUY/SELL, take profit/stop loss and success/error.",
+      "Light and dark themes from the same token names."
+    ],
+    "rules": [
+      {
+        "name": "The One Field Rule",
+        "body": "The aurora gradient appears once per page, as a large rounded field behind product surfaces. A second field, a gradient button, gradient text or a gradient border breaks the system.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Colour Rule",
+        "body": "Green and red mean BUY/SELL, take profit/stop loss, success/error. They are never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Theme Pair Rule",
+        "body": "Every colour is a token with a dark counterpart; never hard-code a light-only value in a component.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Means Market Rule",
+        "body": "Geist Mono is for market numbers only. Plan prices (GHS 299) are read as money, not data: they stay in Geist with tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Headings, labels and buttons are sentence case at normal or negative tracking. No uppercase tracked labels above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Only On Purpose Rule",
+        "body": "Plain content cards are flat with a hairline; shadow means the surface is a product object or overlay.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the aurora field once per page, large and rounded (28px), behind real product surfaces or a form.",
+      "Do keep buttons solid ink pills (white pills in dark); hierarchy comes from primary versus secondary, not colour.",
+      "Do set entry, stop loss, take profit and pip values in Geist Mono with tabular numerals.",
+      "Do reach every colour, radius, space and shadow through the tokens so dark mode follows automatically.",
+      "Do reserve shadow for floating product objects and overlays; separate ordinary content with hairlines.",
+      "Do wrap global classes in `:global()` (`.lede`, `.btn`, `.pill`, `.muted`, `.input`) when a CSS Module rule targets them; modules hash local names.",
+      "Do keep page copy on the ground, clear of the field (the home hero copy stops 40px short of it); the only text set on the field is one short white line in the auth art panel, with a soft navy text-shadow."
+    ],
+    "donts": [
+      "Don't put the gradient on text, buttons, icons or borders, or use it twice on one page.",
+      "Don't use green or red for decoration; they mean BUY/SELL and success/error.",
+      "Don't add uppercase tracked kickers or eyebrows above headings.",
+      "Don't use Geist Mono for prose, labels or plan prices.",
+      "Don't introduce hard offset shadows or glow effects; depth is soft and navy-tinted.",
+      "Don't fall back to a dark neon chart hero with glowing candlesticks; the product surfaces are the imagery."
+    ]
+  }
+}

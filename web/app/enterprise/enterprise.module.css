@@ -1,0 +1,128 @@
+.head {
+  display: grid;
+  justify-items: start;
+  gap: var(--s-5);
+}
+
+.head h1 {
+  max-width: 16ch;
+}
+
+.uses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.use {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+  padding: var(--s-6) var(--s-6) var(--s-6) 0;
+  border-top: 1px solid var(--line);
+}
+
+.use + .use {
+  padding-left: var(--s-6);
+  border-left: 1px solid var(--line);
+}
+
+.use h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+
+.use p {
+  color: var(--ink-2);
+}
+
+.section {
+  padding-top: clamp(80px, 9vw, 128px);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 6vw, 96px);
+}
+
+.split h2 {
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  margin-bottom: var(--s-4);
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: var(--s-3);
+  color: var(--ink-2);
+}
+
+.contact {
+  position: relative;
+  padding-bottom: var(--s-8);
+}
+
+.field {
+  position: absolute;
+  inset: clamp(80px, 9vw, 128px) var(--gutter) 0 var(--gutter);
+  border-radius: var(--r-xl);
+  background: var(--field);
+}
+
+.formCard {
+  position: relative;
+  max-width: 720px;
+  margin: var(--s-8) auto 0;
+  padding: clamp(24px, 4vw, 48px);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+.formCard form {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.formCard h2 {
+  font-size: 1.5rem;
+  margin-bottom: var(--s-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+
+.formCard button {
+  justify-self: start;
+}
+
+.sent {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-6) 0;
+}
+
+@media (max-width: 820px) {
+  .uses,
+  .split,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .use,
+  .use + .use {
+    padding: var(--s-5) 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .field {
+    inset: clamp(80px, 9vw, 128px) 0 0 0;
+    border-radius: 0;
+  }
+}

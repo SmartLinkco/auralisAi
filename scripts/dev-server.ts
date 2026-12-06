@@ -2,7 +2,8 @@
  * Local preview of the whole site with nothing external: the built pages plus the real API,
  * on an in-memory Postgres (PGlite) with every migration applied.
  *
- *   node scripts/build-static.mjs && npx tsx scripts/dev-server.ts      -> http://localhost:3000
+ *   npm run build --prefix web && node scripts/build-static.mjs && npx tsx scripts/dev-server.ts
+ *                                                                    -> http://localhost:3000
  *
  * - Emails are printed here instead of sent (login codes appear in this terminal).
  * - Paystack is pretend: "Pay" goes straight back to the dashboard and, 3 seconds later, a
@@ -95,7 +96,7 @@ app = createApp(deps);
 
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon'
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain', '.json': 'application/json', '.xml': 'application/xml'
 };
 
 createServer(async (req, res) => {
@@ -113,13 +114,21 @@ createServer(async (req, res) => {
     res.end(Buffer.from(await r.arrayBuffer()));
     return;
   }
-  const path = normalize(join('public', url.pathname === '/' ? 'index.html' : url.pathname));
-  if (!path.startsWith('public')) return void res.writeHead(400).end();
-  try {
-    const file = await readFile(path);
-    res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
-    res.end(file);
-  } catch {
-    res.writeHead(404).end('Not found');
+  // Same as Vercel with cleanUrls: /pricing and /pricing.html both serve public/pricing.html.
+  const clean = url.pathname === '/' ? '/index' : url.pathname.replace(/\/$/, '');
+  const candidates = extname(clean) ? [clean] : [`${clean}.html`, `${clean}/index.html`];
+  for (const c of candidates) {
+    const path = normalize(join('public', c));
+    if (!path.startsWith('public')) return void res.writeHead(400).end();
+    try {
+      const file = await readFile(path);
+      res.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' });
+      res.end(file);
+      return;
+    } catch {
+      /* try the next form */
+    }
   }
+  const notFound = await readFile('public/404.html').catch(() => null);
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }).end(notFound ?? 'Not found');
 }).listen(PORT, () => console.log(`Auralis local preview on ${ORIGIN} (in-memory data, nothing sent)`));

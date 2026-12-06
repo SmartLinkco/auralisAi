@@ -1,0 +1,514 @@
+/* ---------- Hero ----------
+   Desktop: copy on the left; from the middle to the right edge the colour field, the dashboard
+   on it (bleeding off the edge), the SMS card in front of the field's left edge. */
+.hero {
+  position: relative;
+  min-height: 880px;
+  padding-top: clamp(56px, 6vw, 88px);
+  overflow: clip;
+}
+
+.heroCopy {
+  position: relative;
+  z-index: 2;
+}
+
+.heroCopy h1 {
+  max-width: 11ch;
+}
+
+/* Never let the copy reach the field: stop 40px short of the stage at left: 50%. */
+.heroCopy > * {
+  max-width: min(var(--cap, 100%), calc(50vw - max(var(--gutter), (100vw - var(--page)) / 2) - 40px));
+}
+
+.heroCopy > :global(.lede) {
+  margin-top: var(--s-5);
+  --cap: 28em;
+}
+
+.heroCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+  max-width: 34rem;
+}
+
+.heroNote {
+  margin-top: var(--s-3);
+  font-size: 0.875rem;
+  color: var(--ink-3);
+}
+
+.stage {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  right: 0;
+  height: 820px;
+}
+
+.field {
+  position: absolute;
+  inset: 0 0 0 0;
+  border-radius: var(--r-xl) 0 0 var(--r-xl);
+  background: var(--field);
+}
+
+.dash {
+  position: absolute;
+  left: 48px;
+  top: 72px;
+  width: calc(100% - 48px - var(--gutter));
+  animation: rise 900ms var(--ease-out) both;
+}
+
+.sms {
+  position: absolute;
+  left: -130px;
+  top: 560px;
+  z-index: 3;
+  animation: deliver 700ms var(--ease-out) 650ms both;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(28px);
+    opacity: 0.4;
+    filter: blur(4px);
+  }
+}
+
+@keyframes deliver {
+  from {
+    transform: translateY(24px) scale(0.97);
+    opacity: 0;
+  }
+}
+
+/* Below ~1180px the copy needs the width: the stage moves under it. */
+@media (max-width: 1180px) {
+  .heroCopy > * {
+    max-width: none;
+  }
+
+  .heroCopy > :global(.lede) {
+    max-width: 34em;
+  }
+
+  .hero {
+    min-height: 0;
+  }
+
+  .heroCopy h1 {
+    max-width: 13ch;
+  }
+
+  .stage {
+    position: relative;
+    top: auto;
+    left: auto;
+    margin: 56px 0 0 8vw;
+    height: 580px;
+  }
+
+  .sms {
+    left: auto;
+    right: var(--gutter);
+    top: auto;
+    bottom: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .stage {
+    height: auto;
+    margin: 40px 0 0 var(--gutter);
+    padding: 32px 0 24px 20px;
+  }
+
+  .dash {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    margin-right: var(--gutter);
+  }
+
+  .sms {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: -28px 0 0 -20px;
+  }
+}
+
+/* ---------- Sections ---------- */
+.section {
+  padding-top: clamp(96px, 11vw, 160px);
+}
+
+.sectionHead {
+  display: grid;
+  gap: var(--s-4);
+  margin-bottom: var(--s-7);
+}
+
+.sectionHead h2 {
+  max-width: 20ch;
+}
+
+/* Anatomy */
+.anatomy {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: center;
+}
+
+.anatomyCopy h2 {
+  max-width: 16ch;
+}
+
+.anatomyCopy :global(.lede) {
+  margin-top: var(--s-4);
+}
+
+.terms {
+  margin: var(--s-6) 0 0;
+  display: grid;
+  gap: var(--s-4);
+}
+
+.terms div {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  gap: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.terms dt {
+  font-weight: 600;
+}
+
+.terms dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.anatomyCard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  padding: clamp(20px, 3vw, 32px);
+  display: grid;
+  gap: var(--s-5);
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: 1.375rem;
+}
+
+.cardTime {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.cardFoot {
+  display: grid;
+  gap: var(--s-3);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.cardFoot strong {
+  color: var(--ink);
+}
+
+.reasonList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+}
+
+.reasonList span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reasonList svg {
+  color: var(--buy);
+}
+
+/* How it's made */
+.band {
+  margin-top: clamp(96px, 11vw, 160px);
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+  padding-bottom: clamp(96px, 11vw, 160px);
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  max-width: 860px;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: var(--s-5);
+  padding: var(--s-5) 0;
+  border-top: 1px solid var(--line);
+}
+
+.timeline h3 {
+  margin-bottom: var(--s-2);
+}
+
+.timeline p {
+  color: var(--ink-2);
+  max-width: 60ch;
+}
+
+.clock {
+  font-size: 1.375rem;
+  font-weight: 560;
+  color: var(--ink);
+  padding-top: 1px;
+}
+
+.pairs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pairs span {
+  font-size: 0.8125rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.checks {
+  list-style: none;
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+  color: var(--ink);
+}
+
+.checks li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+  grid-template-columns: none;
+}
+
+.checks svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--buy);
+}
+
+/* Channels */
+.channels {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: var(--s-5);
+}
+
+.channel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-6) var(--s-6) var(--s-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.channel + .channel {
+  padding-left: var(--s-6);
+  border-left: 1px solid var(--line);
+}
+
+.channel p {
+  color: var(--ink-2);
+}
+
+.channel > svg {
+  color: var(--ink);
+}
+
+.channelSms {
+  width: 100%;
+  margin-top: auto;
+  box-shadow: var(--shadow-md);
+}
+
+.mail {
+  margin-top: auto;
+  display: grid;
+  gap: 2px;
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+  font-size: 0.875rem;
+}
+
+.inline {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 560;
+}
+
+/* Plans */
+.plans {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: center;
+}
+
+.planCopy :global(.lede) {
+  margin-top: var(--s-4);
+}
+
+.planRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-6);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.planPremium {
+  border-color: var(--ink);
+  box-shadow: var(--shadow-md);
+}
+
+.planPrice {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.planPrice :global(.muted) {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.plan ul {
+  margin: 0 0 auto;
+  padding-left: 1.1em;
+  color: var(--ink-2);
+  display: grid;
+  gap: 6px;
+}
+
+/* Broker */
+.broker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-7);
+  padding: clamp(28px, 4vw, 48px);
+  border-radius: var(--r-xl);
+  background: var(--surface-2);
+}
+
+.broker h2 {
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+}
+
+.broker :global(.lede) {
+  margin-top: var(--s-3);
+}
+
+.disclose {
+  margin-top: var(--s-3);
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+/* Close */
+.close {
+  padding-top: clamp(96px, 11vw, 160px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--s-4);
+}
+
+.close :global(.lede) {
+  margin-bottom: var(--s-3);
+}
+
+@media (max-width: 980px) {
+  .anatomy,
+  .plans {
+    grid-template-columns: 1fr;
+  }
+
+  .channels {
+    grid-template-columns: 1fr;
+  }
+
+  .channel,
+  .channel + .channel {
+    padding: var(--s-5) 0;
+    border-left: 0;
+  }
+
+  .broker {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .planRow {
+    grid-template-columns: 1fr;
+  }
+
+  .terms div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .timeline li {
+    grid-template-columns: 3.4rem 1fr;
+    gap: var(--s-3);
+  }
+
+  .clock {
+    font-size: 1.0625rem;
+  }
+}

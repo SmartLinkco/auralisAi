@@ -1,0 +1,106 @@
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.formSide {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-5) var(--gutter);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+  padding: var(--s-8) 0;
+  display: grid;
+  gap: var(--s-5);
+}
+
+.form h1 {
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  letter-spacing: -0.035em;
+}
+
+.form form {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.legal {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.legal a {
+  color: var(--ink-3);
+}
+
+.art {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+  height: calc(100svh - 24px);
+  margin: 12px 12px 12px 0;
+  border-radius: var(--r-xl);
+  background: var(--field);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.artInner {
+  position: relative;
+  width: 360px;
+  height: 340px;
+}
+
+.artLine {
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  max-width: 15em;
+  text-shadow: 0 1px 12px rgba(10, 15, 36, 0.25);
+}
+
+.artSms {
+  position: absolute;
+  left: 0;
+  top: 110px;
+  animation: drop 700ms var(--ease-out) 200ms both;
+}
+
+.artSms2 {
+  position: absolute;
+  left: 40px;
+  top: 236px;
+  opacity: 0.9;
+  animation: drop 700ms var(--ease-out) 450ms both;
+}
+
+@keyframes drop {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .art {
+    display: none;
+  }
+}

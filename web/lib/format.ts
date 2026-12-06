@@ -1,0 +1,51 @@
+export const PRICE = { monthly: 299, annual: 2870.4 } as const;
+
+/** 299 -> "299", 2870.4 -> "2,870.40" */
+export function ghs(amount: number) {
+  const whole = Number.isInteger(amount);
+  return amount.toLocaleString('en-GH', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+/** Prices keep the precision the pair is quoted in: JPY pairs 3 places, others 5. */
+export function price(pair: string | null, v: number | null) {
+  if (v === null) return '—';
+  return v.toFixed(pair?.includes('JPY') ? 3 : 5);
+}
+
+export function dateTime(iso: string | null) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    timeZoneName: 'short'
+  });
+}
+
+export function date(iso: string | null) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+export function ago(iso: string, now = Date.now()) {
+  const m = Math.round((now - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? '' : 's'} ago`;
+}
+
+export const RESULT_LABEL: Record<string, string> = {
+  tp_hit: 'Take profit hit',
+  sl_hit: 'Stop loss hit',
+  expired: 'Expired',
+  cancelled: 'Cancelled'
+};
+
+/** Ghana mobile: 02x / 05x, local or +233 (landlines refused, as the server does). */
+export const validPhone = (v: string) => /^(\+233|0)[25]\d{8}$/.test(v.replace(/[\s-]/g, ''));
+export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());

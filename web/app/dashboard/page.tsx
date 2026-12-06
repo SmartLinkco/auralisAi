@@ -1,0 +1,763 @@
+'use client';
+
+import { ArrowRight, History, LayoutGrid, LogOut, Settings, Lightbulb } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ThemeToggle } from '@/components/chrome';
+import { Dialog, PaymentMethod, Spinner } from '@/components/dialog';
+import { api, startCheckout, type Billing, type Me, type PayMethod, type Signal } from '@/lib/api';
+import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, validPhone } from '@/lib/format';
+import { logout, storeMe, useMe } from '@/lib/session';
+import s from './dashboard.module.css';
+
+type Tab = 'signals' | 'history' | 'settings';
+type Toast = { id: number; text: string; kind: 'info' | 'error' };
+
+export default function DashboardPage() {
+  const { me, state, refresh, setMe } = useMe();
+  const [tab, setTab] = useState<Tab>('signals');
+  const [signals, setSignals] = useState<Signal[] | null>(null);
+  const [signalsError, setSignalsError] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeBilling, setUpgradeBilling] = useState<Billing>('monthly');
+  const [confirming, setConfirming] = useState(false);
+
+  const toast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
+    const id = Date.now() + Math.random();
+    setToasts(t => [...t, { id, text, kind }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 6000);
+  }, []);
+
+  useEffect(() => {
+    if (state === 'out') window.location.href = '/login';
+  }, [state]);
+
+  const loadSignals = useCallback(async () => {
+    const r = await api.signals(50);
+    if (r.ok) {
+      setSignals(r.signals);
+      setSignalsError('');
+    } else setSignalsError(r.message);
+  }, []);
+
+  useEffect(() => {
+    if (state === 'in') void loadSignals();
+  }, [state, loadSignals]);
+
+  // Arriving from pricing (?upgrade=annual) or back from Paystack (?payment=processing).
+  useEffect(() => {
+    if (state !== 'in' || !me) return;
+    const p = new URLSearchParams(window.location.search);
+    const up = p.get('upgrade');
+    if (up === 'monthly' || up === 'annual') {
+      setUpgradeBilling(up);
+      setUpgradeOpen(true);
+      history.replaceState(null, '', '/dashboard');
+    }
+    if (p.get('payment') === 'processing') {
+      history.replaceState(null, '', '/dashboard');
+      void waitForPayment(me);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  /** Premium starts when Paystack's webhook confirms the payment, usually within seconds. */
+  const waitForPayment = async (before: Me) => {
+    setConfirming(true);
+    const was = before.subscription?.expiresAt ?? null;
+    for (let i = 0; i < 24; i++) {
+      await new Promise(r => setTimeout(r, 5000));
+      const now = await refresh();
+      if (now?.plan === 'premium' && now.subscription?.expiresAt !== was) {
+        setConfirming(false);
+        toast(before.plan === 'premium' ? `Premium extended to ${date(now.subscription!.expiresAt)}.` : 'Welcome to Premium. Every signal now comes to you by SMS and email.');
+        void loadSignals();
+        return;
+      }
+    }
+    setConfirming(false);
+    toast('Your payment is still being confirmed. Refresh in a few minutes, or email support@thetradinghouracademy.live if Premium does not appear.', 'error');
+  };
+
+  const trades = useMemo(() => (signals ?? []).filter(x => x.type === 'signal'), [signals]);
+  const open = trades.filter(x => !x.result && x.status === 'live');
+  const closed = trades.filter(x => x.result);
+  const tips = (signals ?? []).filter(x => x.type === 'tip');
+  const current = open.find(x => x.id === selected) ?? open[0] ?? null;
+
+  if (!me) {
+    return (
+      <div className={s.loading} aria-busy="true">
+        <Spinner /> <span>Loading your dashboard…</span>
+      </div>
+    );
+  }
+
+  const premium = me.plan === 'premium';
+  const sub = me.subscription;
+  const nonRenewingPremium = premium && sub && !sub.renews;
+  const first = me.user.name.split(' ')[0] || 'there';
+
+  const NAV: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
+    { id: 'signals', label: 'Signals', icon: <LayoutGrid size={17} aria-hidden /> },
+    { id: 'history', label: 'History', icon: <History size={17} aria-hidden /> },
+    { id: 'settings', label: 'Settings', icon: <Settings size={17} aria-hidden /> }
+  ];
+
+  return (
+    <div className={s.app}>
+      <aside className={s.side}>
+        <Link className="brand" href="/">
+          <img src="/auralis.png" alt="" width={28} height={28} />
+          Auralis AI
+        </Link>
+        <nav className={s.nav} aria-label="Dashboard">
+          {NAV.map(n => (
+            <button key={n.id} type="button" aria-current={tab === n.id ? 'page' : undefined} onClick={() => setTab(n.id)}>
+              {n.icon} {n.label}
+            </button>
+          ))}
+        </nav>
+        <div className={s.sideFoot}>
+          <div className={s.planBox}>
+            <span className={s.planName}>{premium ? 'Premium' : 'Free plan'}</span>
+            {premium && sub?.expiresAt ? (
+              <span className="muted">
+                {sub.renews ? 'Renews' : 'Until'} {date(sub.expiresAt)}
+              </span>
+            ) : (
+              <span className="muted">First signal of each day</span>
+            )}
+            {!premium || nonRenewingPremium ? (
+              <button type="button" className="btn btn-primary btn-block" onClick={() => setUpgradeOpen(true)}>
+                {premium ? 'Extend Premium' : 'Upgrade'}
+              </button>
+            ) : null}
+          </div>
+          <div className={s.sideRow}>
+            <ThemeToggle />
+            <button type="button" className="btn btn-ghost" onClick={() => void logout()}>
+              <LogOut size={16} aria-hidden /> Log out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main id="main" className={s.main}>
+        <header className={s.head}>
+          <div>
+            <h1>{tab === 'signals' ? `Hello, ${first}` : tab === 'history' ? 'History' : 'Settings'}</h1>
+            <p className="muted">
+              {tab === 'signals'
+                ? premium
+                  ? 'Every signal, as soon as it passes the checks.'
+                  : 'Your free plan includes the first signal of each day (UTC).'
+                : tab === 'history'
+                  ? 'Closed signals, with results recorded from real prices.'
+                  : 'Your account, notifications and plan.'}
+            </p>
+          </div>
+        </header>
+
+        {confirming ? (
+          <div className={s.notice} role="status">
+            <Spinner /> Payment received. Confirming with Paystack; this usually takes a few seconds.
+          </div>
+        ) : null}
+
+        {tab === 'signals' ? (
+          <SignalsTab
+            premium={premium}
+            open={open}
+            current={current}
+            tips={tips}
+            loading={signals === null && !signalsError}
+            error={signalsError}
+            onRetry={loadSignals}
+            onSelect={setSelected}
+            onUpgrade={() => setUpgradeOpen(true)}
+          />
+        ) : null}
+        {tab === 'history' ? <HistoryTab closed={closed} loading={signals === null && !signalsError} error={signalsError} premium={premium} /> : null}
+        {tab === 'settings' ? (
+          <SettingsTab
+            me={me}
+            onChange={m => {
+              storeMe(m);
+              setMe(m);
+            }}
+            onUpgrade={() => setUpgradeOpen(true)}
+            refresh={refresh}
+            toast={toast}
+          />
+        ) : null}
+      </main>
+
+      <nav className={s.tabbar} aria-label="Dashboard">
+        {NAV.map(n => (
+          <button key={n.id} type="button" aria-current={tab === n.id ? 'page' : undefined} onClick={() => setTab(n.id)}>
+            {n.icon}
+            <span>{n.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      <UpgradeDialog
+        open={upgradeOpen}
+        extending={Boolean(premium)}
+        expiresAt={sub?.expiresAt ?? null}
+        initialBilling={upgradeBilling}
+        onClose={() => setUpgradeOpen(false)}
+        toast={toast}
+      />
+
+      <div className="toast-region" aria-live="polite">
+        {toasts.map(t => (
+          <div key={t.id} className={`toast ${t.kind === 'error' ? 'toast-error' : ''}`} role={t.kind === 'error' ? 'alert' : 'status'}>
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Signals ---------------- */
+
+function SignalsTab(p: {
+  premium: boolean;
+  open: Signal[];
+  current: Signal | null;
+  tips: Signal[];
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+  onSelect: (id: string) => void;
+  onUpgrade: () => void;
+}) {
+  if (p.loading) return <Skeleton />;
+  if (p.error) return <ErrorState text={p.error} onRetry={p.onRetry} />;
+  return (
+    <div className={s.signalsGrid}>
+      <section className={s.panel} aria-labelledby="open-h">
+        <div className={s.panelHead}>
+          <h2 id="open-h">Open signals</h2>
+          <span className="muted">{p.open.length}</span>
+        </div>
+        {p.open.length ? (
+          <ul className={s.list}>
+            {p.open.map(x => (
+              <li key={x.id}>
+                <button type="button" className={s.row} aria-pressed={p.current?.id === x.id} onClick={() => p.onSelect(x.id)}>
+                  <span className={`dir dir-${x.direction}`}>{x.direction}</span>
+                  <span className={s.rowPair}>{x.pair}</span>
+                  <span className={`num ${s.rowEntry}`}>{price(x.pair, x.entry)}</span>
+                  <span className={s.rowTime}>{ago(x.timestamp)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className={s.empty}>
+            <p>
+              <strong>No open signals right now.</strong>
+            </p>
+            <p className="muted">
+              New setups are checked five minutes past every hour while the market is open (Sunday 22:00 to Friday 21:00 UTC). Some
+              days have several signals, some none.
+            </p>
+          </div>
+        )}
+        {!p.premium ? (
+          <div className={s.upsell}>
+            <p>Free shows the first signal of each day. Premium sends every signal by SMS and email.</p>
+            <button type="button" className="btn btn-secondary" onClick={p.onUpgrade}>
+              Upgrade, GHS {ghs(PRICE.monthly)}/month
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className={s.panel} aria-live="polite" aria-label="Signal detail">
+        {p.current ? <SignalDetail x={p.current} /> : <div className={s.empty}><p className="muted">Select a signal to see its levels.</p></div>}
+      </section>
+
+      {p.tips.length ? (
+        <section className={`${s.panel} ${s.tips}`} aria-labelledby="tips-h">
+          <div className={s.panelHead}>
+            <h2 id="tips-h">
+              <Lightbulb size={16} aria-hidden /> Tips
+            </h2>
+          </div>
+          <ul>
+            {p.tips.slice(0, 4).map(t => (
+              <li key={t.id}>
+                <strong>{t.title}</strong>
+                <p className="muted">{t.insight}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function SignalDetail({ x }: { x: Signal }) {
+  return (
+    <div className={s.detail}>
+      <div className={s.detailHead}>
+        <span className={`dir dir-${x.direction}`}>{x.direction}</span>
+        <h2>{x.pair}</h2>
+        <span className="pill pill-live">Open</span>
+      </div>
+      <p className="muted">Sent {dateTime(x.timestamp)}</p>
+      <dl className={s.levels}>
+        <div>
+          <dt>Entry</dt>
+          <dd className="num">{price(x.pair, x.entry)}</dd>
+        </div>
+        <div>
+          <dt>Stop loss</dt>
+          <dd className={`num ${s.sl}`}>{price(x.pair, x.stopLoss)}</dd>
+        </div>
+        <div>
+          <dt>Take profit</dt>
+          <dd className={`num ${s.tp}`}>{price(x.pair, x.takeProfit)}</dd>
+        </div>
+        <div>
+          <dt>Risk : reward</dt>
+          <dd className="num">{x.riskReward ? `1 : ${x.riskReward}` : '—'}</dd>
+        </div>
+      </dl>
+      {x.confidence !== null ? (
+        <div className={s.conf}>
+          <div>
+            <span>Confidence</span>
+            <span className="num">{x.confidence}%</span>
+          </div>
+          <div className={s.bar}>
+            <span style={{ width: `${x.confidence}%` }} />
+          </div>
+        </div>
+      ) : null}
+      {x.insight ? (
+        <div className={s.insight}>
+          <h3>Why this setup</h3>
+          <p>{x.insight}</p>
+        </div>
+      ) : null}
+      <p className={s.risk}>
+        Not financial advice. Size the trade so the stop loss costs no more than you can afford to lose.{' '}
+        <Link href="/how-to-trade">How to place this trade</Link>
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- History ---------------- */
+
+function HistoryTab({ closed, loading, error, premium }: { closed: Signal[]; loading: boolean; error: string; premium: boolean }) {
+  if (loading) return <Skeleton />;
+  if (error) return <ErrorState text={error} />;
+  if (!closed.length)
+    return (
+      <div className={`${s.panel} ${s.empty}`}>
+        <p>
+          <strong>No closed signals yet.</strong>
+        </p>
+        <p className="muted">
+          When a signal reaches its stop loss or take profit, the result and pips appear here. A signal still open after five days is
+          marked expired. {premium ? '' : 'Free accounts see the result of the signals included in their plan.'}
+        </p>
+      </div>
+    );
+  return (
+    <div className={`${s.panel} ${s.tableWrap}`}>
+      <table className={s.table}>
+        <caption className="sr-only">Closed signals</caption>
+        <thead>
+          <tr>
+            <th scope="col">Sent</th>
+            <th scope="col">Signal</th>
+            <th scope="col" className={s.r}>Entry</th>
+            <th scope="col" className={s.r}>Stop loss</th>
+            <th scope="col" className={s.r}>Take profit</th>
+            <th scope="col">Result</th>
+            <th scope="col" className={s.r}>Pips</th>
+          </tr>
+        </thead>
+        <tbody>
+          {closed.map(x => (
+            <tr key={x.id}>
+              <td className="muted">{dateTime(x.timestamp)}</td>
+              <td>
+                <span className={`dir dir-${x.direction}`}>{x.direction}</span> <strong>{x.pair}</strong>
+              </td>
+              <td className={`num ${s.r}`}>{price(x.pair, x.entry)}</td>
+              <td className={`num ${s.r}`}>{price(x.pair, x.stopLoss)}</td>
+              <td className={`num ${s.r}`}>{price(x.pair, x.takeProfit)}</td>
+              <td>
+                <span className={`${s.result} ${s[`res_${x.result}`] ?? ''}`}>{RESULT_LABEL[x.result!] ?? x.result}</span>
+              </td>
+              <td className={`num ${s.r} ${x.pips !== null && x.pips > 0 ? s.tp : x.pips !== null && x.pips < 0 ? s.sl : ''}`}>
+                {x.pips === null ? '—' : `${x.pips > 0 ? '+' : ''}${x.pips}`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/* ---------------- Settings ---------------- */
+
+function SettingsTab({
+  me,
+  onChange,
+  onUpgrade,
+  refresh,
+  toast
+}: {
+  me: Me;
+  onChange: (m: Me) => void;
+  onUpgrade: () => void;
+  refresh: () => Promise<Me | null>;
+  toast: (t: string, k?: 'info' | 'error') => void;
+}) {
+  const [phone, setPhone] = useState(me.user.phone ?? '');
+  const [phoneErr, setPhoneErr] = useState('');
+  const [saving, setSaving] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const premium = me.plan === 'premium';
+  const sub = me.subscription;
+
+  const save = async (key: string, prefs: Parameters<typeof api.preferences>[0]) => {
+    setSaving(key);
+    const r = await api.preferences(prefs);
+    setSaving(null);
+    if (!r.ok) {
+      toast(r.message, 'error');
+      return false;
+    }
+    const next = await refresh();
+    if (next) onChange(next);
+    return true;
+  };
+
+  const savePhone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = phone.trim();
+    if (v && !validPhone(v)) return setPhoneErr('Enter a Ghana mobile number, e.g. 024 123 4567.');
+    setPhoneErr('');
+    if (await save('phone', { phone: v || null })) toast(v ? 'Mobile number saved.' : 'Mobile number removed.');
+  };
+
+  const cancel = async () => {
+    setBusy(true);
+    const r = await api.cancel();
+    setBusy(false);
+    setCancelOpen(false);
+    if (!r.ok) return toast(r.message, 'error');
+    toast(`Renewal cancelled. You keep Premium until ${date(r.accessUntil)}.`);
+    const next = await refresh();
+    if (next) onChange(next);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    const r = await api.deleteAccount();
+    if (!r.ok) {
+      setBusy(false);
+      return toast(r.message, 'error');
+    }
+    storeMe(null);
+    window.location.href = '/';
+  };
+
+  return (
+    <div className={s.settings}>
+      <section className={s.panel}>
+        <h2 className={s.secTitle}>Account</h2>
+        <dl className={s.facts}>
+          <div>
+            <dt>Name</dt>
+            <dd>{me.user.name || '—'}</dd>
+          </div>
+          <div>
+            <dt>Email</dt>
+            <dd>{me.user.email}</dd>
+          </div>
+          <div>
+            <dt>Member since</dt>
+            <dd>{date(me.user.createdAt)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className={s.panel}>
+        <h2 className={s.secTitle}>Notifications</h2>
+        <div className={s.prefRow}>
+          <div>
+            <strong id="pref-email">Signals by email</strong>
+            <p className="muted">{premium ? 'Every signal.' : 'The first signal of each day.'}</p>
+          </div>
+          <Switch
+            labelledBy="pref-email"
+            checked={me.user.signalEmails}
+            busy={saving === 'email'}
+            onChange={v => void save('email', { signalEmails: v })}
+          />
+        </div>
+        <div className={s.prefRow}>
+          <div>
+            <strong id="pref-sms">Signals by SMS</strong>
+            <p className="muted">
+              {premium ? (me.user.phone ? `To ${me.user.phone}.` : 'Add your mobile number below.') : 'Premium only.'}
+            </p>
+          </div>
+          <Switch
+            labelledBy="pref-sms"
+            checked={me.user.signalSms}
+            disabled={!premium}
+            busy={saving === 'sms'}
+            onChange={v => void save('sms', { signalSms: v })}
+          />
+        </div>
+        <form className={s.phoneForm} onSubmit={savePhone} noValidate>
+          <div className="field">
+            <label htmlFor="phone">Mobile number</label>
+            <input
+              id="phone"
+              className="input"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="024 123 4567"
+              value={phone}
+              onChange={e => setPhone(e.target.value)}
+              aria-invalid={Boolean(phoneErr)}
+              aria-describedby={phoneErr ? 'phone-err' : 'phone-hint'}
+            />
+            {phoneErr ? (
+              <span id="phone-err" className="hint" style={{ color: 'var(--sell)' }}>
+                {phoneErr}
+              </span>
+            ) : (
+              <span id="phone-hint" className="hint">
+                Ghana mobile numbers. Leave empty and save to remove it.
+              </span>
+            )}
+          </div>
+          <button className="btn btn-secondary" disabled={saving === 'phone'}>
+            {saving === 'phone' ? <Spinner /> : null} Save number
+          </button>
+        </form>
+      </section>
+
+      <section className={s.panel}>
+        <h2 className={s.secTitle}>Plan</h2>
+        {premium && sub ? (
+          <>
+            <p>
+              <strong>Premium{sub.billing ? `, ${sub.billing}` : ''}.</strong>{' '}
+              {sub.renews
+                ? `Renews automatically on ${date(sub.expiresAt)} by card.`
+                : sub.status === 'cancelled'
+                  ? `Cancelled. Premium runs until ${date(sub.expiresAt)}, then you move to the free plan.`
+                  : `Runs until ${date(sub.expiresAt)} and won't renew automatically.`}
+            </p>
+            <div className={s.planActions}>
+              {!sub.renews ? (
+                <button type="button" className="btn btn-primary" onClick={onUpgrade}>
+                  Extend Premium
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary" onClick={() => setCancelOpen(true)}>
+                  Cancel renewal
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p>
+              <strong>Free plan.</strong> The first signal of each day by email, plus tips.
+            </p>
+            <div className={s.planActions}>
+              <button type="button" className="btn btn-primary" onClick={onUpgrade}>
+                Upgrade to Premium <ArrowRight size={16} aria-hidden />
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className={`${s.panel} ${s.danger}`}>
+        <h2 className={s.secTitle}>Delete account</h2>
+        <p className="muted">
+          Removes your name, email and phone number and logs you out everywhere. Any card renewal is stopped first. Payment records
+          are kept for accounting.
+        </p>
+        <div className={s.planActions}>
+          <button type="button" className="btn btn-secondary" onClick={() => setDeleteOpen(true)}>
+            Delete my account
+          </button>
+        </div>
+      </section>
+
+      <Dialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title="Cancel your renewal?"
+        actions={
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => setCancelOpen(false)}>
+              Keep Premium
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => void cancel()} disabled={busy}>
+              {busy ? <Spinner /> : null} Cancel renewal
+            </button>
+          </>
+        }
+      >
+        <p>
+          Your card won&rsquo;t be charged again. You keep Premium until {date(sub?.expiresAt ?? null)}, then move to the free plan. You can
+          subscribe again any time.
+        </p>
+      </Dialog>
+
+      <Dialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        title="Delete your account?"
+        actions={
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => setDeleteOpen(false)}>
+              Keep my account
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => void remove()} disabled={busy}>
+              {busy ? <Spinner /> : null} Delete permanently
+            </button>
+          </>
+        }
+      >
+        <p>This can&rsquo;t be undone. Your name, email and phone number are removed and you&rsquo;re logged out on every device.</p>
+        {premium ? <p className="muted">Premium time you&rsquo;ve paid for is lost.</p> : null}
+      </Dialog>
+    </div>
+  );
+}
+
+function Switch(p: { labelledBy: string; checked: boolean; disabled?: boolean; busy?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={p.checked}
+      aria-labelledby={p.labelledBy}
+      disabled={p.disabled || p.busy}
+      className={s.switch}
+      onClick={() => p.onChange(!p.checked)}
+    >
+      <span />
+    </button>
+  );
+}
+
+/* ---------------- Upgrade / extend ---------------- */
+
+function UpgradeDialog(p: {
+  open: boolean;
+  extending: boolean;
+  expiresAt: string | null;
+  initialBilling: Billing;
+  onClose: () => void;
+  toast: (t: string, k?: 'info' | 'error') => void;
+}) {
+  const [billing, setBilling] = useState<Billing>(p.initialBilling);
+  const [method, setMethod] = useState<PayMethod>('mobile_money');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setBilling(p.initialBilling), [p.initialBilling, p.open]);
+  const pay = async () => {
+    setBusy(true);
+    const err = await startCheckout(billing, method);
+    if (err) {
+      setBusy(false);
+      p.toast(err, 'error');
+    }
+  };
+  return (
+    <Dialog
+      open={p.open}
+      onClose={p.onClose}
+      title={p.extending ? 'Extend Premium' : 'Upgrade to Premium'}
+      actions={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={p.onClose}>
+            Not now
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => void pay()} disabled={busy}>
+            {busy ? <Spinner /> : null} Pay GHS {ghs(PRICE[billing])} with Paystack
+          </button>
+        </>
+      }
+    >
+      <p className="muted">
+        {p.extending
+          ? `The new period is added to the time you have left${p.expiresAt ? ` (until ${date(p.expiresAt)})` : ''}.`
+          : 'Every signal as soon as it passes the checks, by SMS and email.'}
+      </p>
+      <fieldset className="choices">
+        <legend>Billing</legend>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          {(['monthly', 'annual'] as const).map(b => (
+            <label key={b} className="choice">
+              <input type="radio" name="up-billing" checked={billing === b} onChange={() => setBilling(b)} />
+              <span>
+                <strong>{b === 'monthly' ? 'Monthly' : 'Annual'}</strong>
+                <span>
+                  <span className="num">GHS {ghs(PRICE[b])}</span>
+                  {b === 'annual' ? ' · save 20%' : ''}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <PaymentMethod name="up-method" billing={billing} value={method} onChange={setMethod} />
+    </Dialog>
+  );
+}
+
+/* ---------------- States ---------------- */
+
+function Skeleton() {
+  return (
+    <div className={s.signalsGrid} aria-busy="true" aria-label="Loading">
+      <div className={`${s.panel} ${s.skel}`} />
+      <div className={`${s.panel} ${s.skel}`} />
+    </div>
+  );
+}
+
+function ErrorState({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  return (
+    <div className={`${s.panel} ${s.empty}`} role="alert">
+      <p>
+        <strong>Signals couldn&rsquo;t load.</strong>
+      </p>
+      <p className="muted">{text}</p>
+      {onRetry ? (
+        <button type="button" className="btn btn-secondary" onClick={onRetry}>
+          Try again
+        </button>
+      ) : null}
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-# P1-10: every push and pull request runs the type check and all test suites.
+# P1-10: every push and pull request runs the type check and all test suites, and builds the site.
 # No secrets are needed: the API tests use an in-process Postgres (PGlite) and fakes.
 # The two Apps Script suites skip themselves, since backend/ is not in the repo.
 name: CI
@@ -21,10 +21,18 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
       - run: npm ci
+      - run: npm ci --prefix web
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:legacy
+      # The website: type check and the static export Vercel serves.
+      - run: npm run typecheck --prefix web
+      - run: npm run build --prefix web
+      - run: node scripts/build-static.mjs
       # Vercel compiles each function file without bundling and runs it on plain Node ESM:
       # load the compiled entry the same way, so an import Node can't resolve fails here.
       - name: Function loads on plain Node

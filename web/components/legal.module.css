@@ -1,0 +1,67 @@
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 96px);
+  padding-top: clamp(56px, 7vw, 96px);
+}
+
+.nav {
+  position: sticky;
+  top: 96px;
+  align-self: start;
+  display: grid;
+  gap: 2px;
+}
+
+.nav a {
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.nav a:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.nav a[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.article h1 {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+}
+
+.updated {
+  margin: var(--s-3) 0 var(--s-7);
+  color: var(--ink-3);
+  font-size: 0.9375rem;
+}
+
+.article :global(.callout) {
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  margin-bottom: var(--s-5);
+}
+
+.article :global(.callout) p {
+  margin: 0;
+  color: var(--ink);
+}
+
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
