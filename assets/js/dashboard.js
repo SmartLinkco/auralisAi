@@ -23,7 +23,7 @@ async function initDashboard() {
   try {
     const response = await API.getUserData();
     if (response.success && response.user) {
-      user = Auth.fromServer(response.user);
+      user = Auth.fromServer(response);
       Auth.setCurrentUser(user);
     } else if (response.code === 'AUTH_REQUIRED') {
       return; // API.call is already redirecting to login
@@ -33,8 +33,85 @@ async function initDashboard() {
   }
 
   updateUserDisplay(user);
+  initPreferences(user);
   const signals = await loadSignals(user);
   updateStats(user, signals);
+
+  if (new URLSearchParams(window.location.search).get('payment') === 'processing' && user.plan !== 'premium') {
+    waitForPremium();
+  }
+}
+
+/**
+ * Back from Paystack: Premium starts when Paystack's webhook confirms the payment, usually
+ * within seconds. Check for up to two minutes.
+ */
+async function waitForPremium() {
+  history.replaceState(null, '', 'dashboard.html');
+  toast.info('Payment received. Confirming with Paystack...');
+  for (let i = 0; i < 24; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    const me = await API.getUserData().catch(() => null);
+    if (me && me.success && me.plan === 'premium') {
+      toast.success('🎉 Welcome to Premium!');
+      Auth.setCurrentUser(Auth.fromServer(me));
+      setTimeout(() => window.location.reload(), 1500);
+      return;
+    }
+  }
+  toast.warning('Your payment is still being confirmed. Refresh in a few minutes, or contact support@thetradinghouracademy.live if Premium does not appear.');
+}
+
+/** Phone, email and SMS settings (PATCH /me/preferences). */
+function initPreferences(user) {
+  const phone = document.getElementById('settingsPhone');
+  const savePhone = document.getElementById('savePhoneBtn');
+  const emailNotif = document.getElementById('emailNotif');
+  const smsNotif = document.getElementById('smsNotif');
+  const smsHint = document.getElementById('smsHint');
+  const premium = user.plan === 'premium';
+
+  if (phone) phone.value = user.phone || '';
+  if (emailNotif) emailNotif.checked = user.signalEmails;
+  if (smsNotif) {
+    smsNotif.checked = premium && user.signalSms;
+    smsNotif.disabled = !premium;
+  }
+  if (smsHint) {
+    smsHint.textContent = !premium
+      ? 'SMS signals are part of Premium.'
+      : user.phone ? `Texts go to ${user.phone}.` : 'Add your mobile number above to receive SMS.';
+  }
+
+  const save = async (prefs, done) => {
+    const r = await API.updatePreferences(prefs);
+    if (r.success) {
+      const next = { ...Auth.getCurrentUser(), ...r.preferences };
+      Auth.setCurrentUser(next);
+      initPreferences(next);
+      if (done) toast.success(done);
+    } else if (r.code !== 'AUTH_REQUIRED') {
+      toast.error(r.message);
+      initPreferences(Auth.getCurrentUser());
+    }
+  };
+
+  if (savePhone && !savePhone.dataset.bound) {
+    savePhone.dataset.bound = '1';
+    savePhone.addEventListener('click', () => {
+      const value = phone.value.trim();
+      if (value && !Validation.phone(value)) return toast.error('Please enter a valid mobile number, e.g. 024 123 4567');
+      save({ phone: value || null }, value ? 'Mobile number saved' : 'Mobile number removed');
+    });
+  }
+  if (emailNotif && !emailNotif.dataset.bound) {
+    emailNotif.dataset.bound = '1';
+    emailNotif.addEventListener('change', () => save({ signalEmails: emailNotif.checked }, emailNotif.checked ? 'Signal emails on' : 'Signal emails off'));
+  }
+  if (smsNotif && !smsNotif.dataset.bound) {
+    smsNotif.dataset.bound = '1';
+    smsNotif.addEventListener('change', () => save({ signalSms: smsNotif.checked }, smsNotif.checked ? 'SMS signals on' : 'SMS signals off'));
+  }
 }
 
 /**
@@ -74,7 +151,6 @@ function updateUserDisplay(user) {
 
   if (settingsEmail) settingsEmail.value = user.email || '';
   if (settingsName) settingsName.value = user.name || '';
-  if (settingsPhone) settingsPhone.value = user.phone || 'Not set';
 
   if (settingsPlan) {
     settingsPlan.textContent = plan.toUpperCase();
@@ -107,17 +183,6 @@ function updateUserDisplay(user) {
     }
   }
 
-  // Enable SMS toggle for premium users
-  const smsNotif = document.getElementById('smsNotif');
-  if (smsNotif && plan === 'premium') {
-    smsNotif.disabled = false;
-    smsNotif.checked = true;
-    smsNotif.parentElement.querySelector('span:first-of-type').style.cursor = 'pointer';
-    smsNotif.parentElement.querySelector('span:first-of-type').style.opacity = '1';
-    smsNotif.parentElement.querySelector('span:first-of-type').style.background = 'var(--color-success)';
-    smsNotif.parentElement.querySelector('span:last-of-type').style.right = '4px';
-    smsNotif.parentElement.querySelector('span:last-of-type').style.left = 'auto';
-  }
 }
 
 /**
@@ -356,16 +421,14 @@ function viewSignalDetails(signalId) {
 }
 
 /**
- * Upgrade to premium
+ * Upgrade to Premium: pick monthly or annual, then pay on Paystack's page.
  */
 function upgradeToPremium() {
   const user = Auth.getCurrentUser();
-
   if (!user) {
     toast.error('Please log in to upgrade');
     return;
   }
-
   if (user.plan === 'premium') {
     toast.info('You are already on the Premium plan!');
     return;
@@ -374,102 +437,33 @@ function upgradeToPremium() {
   new Modal({
     title: '🚀 Upgrade to Premium',
     content: `
-      <div style="padding: var(--space-4);">
-        <div style="text-align: center; margin-bottom: var(--space-6);">
-          <div style="font-size: 48px; margin-bottom: var(--space-3);">⭐</div>
-          <h3 style="margin: 0 0 var(--space-2); font-size: 24px; color: var(--primary);">GHS ${CONFIG.premiumPriceGHS}/month</h3>
-          <p style="margin: 0; color: var(--text-muted);">Unlock all premium features</p>
-        </div>
-
-        <div style="background: rgba(0, 217, 255, 0.1); padding: var(--space-4); border-radius: 12px; margin-bottom: var(--space-4);">
-          <h4 style="margin: 0 0 var(--space-3); color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
-            Premium Benefits
-          </h4>
-          <ul style="margin: 0; padding-left: var(--space-5); color: var(--text-secondary); line-height: 1.8;">
-            <li>3+ high-quality signals every day</li>
-            <li>SMS notifications for instant alerts</li>
-            <li>Priority email notifications</li>
-            <li>Advanced AI insights and analysis</li>
-            <li>Full trade history access</li>
-          </ul>
-        </div>
-
-        <div style="background: rgba(255, 184, 0, 0.1); padding: var(--space-3); border-radius: 8px; border: 1px solid rgba(255, 184, 0, 0.3); text-align: center;">
-          <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted);">
-            You'll be redirected to secure payment with Paystack. Pay with ${escapeHTML(user.email)}.
-          </p>
-        </div>
+      <div style="padding: var(--space-2);">
+        <label style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: 12px; margin-bottom: var(--space-3); cursor: pointer;">
+          <span><input type="radio" name="upgradeBilling" value="monthly" checked> Monthly</span>
+          <strong>GHS ${formatGHS(CONFIG.premiumPriceGHS)}/month</strong>
+        </label>
+        <label style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: 12px; margin-bottom: var(--space-4); cursor: pointer;">
+          <span><input type="radio" name="upgradeBilling" value="annual"> Annual <span class="badge badge-premium" style="font-size: var(--text-xs);">SAVE 20%</span></span>
+          <strong>GHS ${formatGHS(CONFIG.premiumAnnualGHS)}/year</strong>
+        </label>
+        <ul style="margin: 0 0 var(--space-4); padding-left: var(--space-5); color: var(--text-secondary); line-height: 1.8;">
+          <li>Every signal and tip, as soon as it's found</li>
+          <li>SMS alerts for trade signals</li>
+          <li>Full signal history</li>
+        </ul>
+        <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted); text-align: center;">
+          Secure payment on Paystack. Renews automatically; cancel anytime here.
+        </p>
       </div>
     `,
     confirmText: 'Continue to Payment',
     cancelText: 'Maybe Later',
-    closeOnConfirm: false, // closed manually once Paystack opens
-    onConfirm: (modalInstance) => {
-      initiateUpgradePayment(user, modalInstance);
+    closeOnConfirm: false,
+    onConfirm: () => {
+      const choice = document.querySelector('input[name="upgradeBilling"]:checked');
+      startCheckout(choice ? choice.value : 'monthly');
     }
   });
-}
-
-/**
- * Initiate upgrade payment with Paystack
- */
-function initiateUpgradePayment(user, modal) {
-  if (typeof PaystackPop === 'undefined') {
-    toast.error('Payment system not loaded. Please refresh the page.');
-    return;
-  }
-
-  if (modal) {
-    modal.close();
-  }
-
-  const handler = PaystackPop.setup({
-    key: CONFIG.paystackPublicKey,
-    email: user.email, // the backend requires the payer email to match the account
-    amount: CONFIG.premiumPriceGHS * 100, // pesewas
-    currency: 'GHS',
-    ref: 'UPG_' + Date.now() + '_' + Math.floor(Math.random() * 1000000000),
-    metadata: {
-      custom_fields: [
-        { display_name: 'User ID', variable_name: 'user_id', value: user.id },
-        { display_name: 'Action', variable_name: 'action', value: 'upgrade' }
-      ]
-    },
-    callback: function(response) {
-      handleUpgradePaymentCallback(response);
-    },
-    onClose: function() {
-      toast.info('Payment cancelled');
-    }
-  });
-
-  handler.openIframe();
-}
-
-/**
- * Handle upgrade payment callback: the backend verifies the payment and upgrades.
- */
-async function handleUpgradePaymentCallback(response) {
-  toast.info('Verifying payment...');
-
-  try {
-    const upgradeResponse = await API.upgradeToPremium(response.reference);
-
-    if (upgradeResponse.success) {
-      Auth.setCurrentUser(Auth.fromServer(upgradeResponse.user));
-      toast.success('🎉 Successfully upgraded to Premium!');
-      setTimeout(() => window.location.reload(), 2000);
-    } else {
-      toast.error((upgradeResponse.message || 'Upgrade failed.') +
-        ' Contact support with reference: ' + response.reference);
-    }
-  } catch (error) {
-    console.error('Upgrade error:', error);
-    toast.error('Unable to complete upgrade. Contact support with reference: ' + response.reference);
-  }
 }
 
 /**
@@ -507,7 +501,7 @@ function cancelSubscription() {
         const response = await API.cancelSubscription();
 
         if (response.success) {
-          toast.success('Subscription cancelled. You keep Premium until ' + (response.expiryDate || 'the end of your billing period') + '.');
+          toast.success('Subscription cancelled. You keep Premium until ' + (response.accessUntil ? new Date(response.accessUntil).toLocaleDateString() : 'the end of your billing period') + '.');
           user.subscription = { ...(user.subscription || {}), status: 'cancelled' };
           Auth.setCurrentUser(user);
           updateUserDisplay(user);

@@ -4,6 +4,7 @@ export interface Mail {
   text: string;
   html?: string;
   headers?: Record<string, string>;
+  replyTo?: string;
 }
 
 export interface Mailer {
@@ -18,7 +19,8 @@ const toResend = (from: string, m: Mail) => ({
   subject: m.subject,
   text: m.text,
   ...(m.html ? { html: m.html } : {}),
-  ...(m.headers ? { headers: m.headers } : {})
+  ...(m.headers ? { headers: m.headers } : {}),
+  ...(m.replyTo ? { reply_to: m.replyTo } : {})
 });
 
 /** Sends through the Resend REST API. `from` must be on a domain verified in Resend. */

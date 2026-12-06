@@ -165,7 +165,7 @@ describe('PATCH /me/preferences', () => {
     const cookie = await login();
     const res = await patch(cookie, { phone: '024 123 4567', signalSms: false });
     expect(await res.json()).toEqual({ ok: true, preferences: { phone: '+233241234567', signalEmails: true, signalSms: false } });
-    expect(await (await t.call('/me', { cookie })).json()).toMatchObject({ user: { phone: '+233241234567', signalSms: false } });
+    expect(await (await t.call('/me', { cookie })).json()).toMatchObject({ user: { phone: '+233241234567', signalSms: false, createdAt: expect.any(String) } });
     expect(await (await patch(cookie, { phone: null })).json()).toMatchObject({ preferences: { phone: null } });
   });
 

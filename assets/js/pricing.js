@@ -1,9 +1,9 @@
 /**
  * Auralis AI - Pricing Page JavaScript
- * Handles subscription plans and Paystack payment integration.
  *
- * Premium is only granted by the backend after it verifies the Paystack
- * reference (status, amount, currency and payer email).
+ * Free: create the account, then log in with the emailed code.
+ * Premium: same, then Paystack checkout. Premium is granted by the server only when Paystack's
+ * signed webhook confirms the payment; this page never decides it.
  */
 
 // Current billing period chosen with the toggle: 'monthly' | 'annual'
@@ -17,30 +17,81 @@ function billingLabel() {
   return selectedBilling === 'annual' ? 'Premium Annual' : 'Premium Monthly';
 }
 
-// Billing toggle functionality
 document.addEventListener('DOMContentLoaded', () => {
   const billingToggle = document.getElementById('billingToggle');
   const premiumPrice = document.getElementById('premiumPrice');
 
-  if (billingToggle && premiumPrice) {
+  const showPrice = () => {
+    if (!premiumPrice) return;
+    premiumPrice.textContent = formatGHS(billingAmountGHS());
+    premiumPrice.closest('.pricing-price').querySelector('.pricing-period').textContent =
+      selectedBilling === 'annual' ? '/year' : '/month';
+  };
+  showPrice();
+
+  if (billingToggle) {
     billingToggle.addEventListener('change', (e) => {
       selectedBilling = e.target.checked ? 'annual' : 'monthly';
-      premiumPrice.textContent = billingAmountGHS();
-      premiumPrice.closest('.pricing-price').querySelector('.pricing-period').textContent =
-        selectedBilling === 'annual' ? '/year' : '/month';
+      showPrice();
     });
   }
+
+  // login.html links here with ?signup=free
+  if (new URLSearchParams(window.location.search).get('signup') === 'free') handleFreePlan();
 });
 
-function goToDashboard(message) {
-  toast.success(message);
-  setTimeout(() => {
-    window.location.href = 'dashboard.html';
-  }, 2000);
+/** Account form shared by both plans. */
+function accountFields(prefix, { phoneLabel, phoneRequired }) {
+  return `
+    <div class="form-group">
+      <label class="form-label" for="${prefix}Email">Email Address *</label>
+      <input type="email" id="${prefix}Email" class="form-input" placeholder="your@email.com" autocomplete="email" required />
+      <small style="color: var(--text-muted); font-size: var(--text-xs);">
+        Already have an account? Use the same email and we'll send you a login code.
+      </small>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="${prefix}Name">Full Name *</label>
+      <input type="text" id="${prefix}Name" class="form-input" placeholder="Your name" autocomplete="name" required />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="${prefix}Phone">${phoneLabel}${phoneRequired ? ' *' : ''}</label>
+      <input type="tel" id="${prefix}Phone" class="form-input" placeholder="024 123 4567" autocomplete="tel" ${phoneRequired ? 'required' : ''} />
+    </div>
+    <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-3);">
+      By continuing you agree to our <a href="terms.html" target="_blank">Terms</a> and
+      <a href="privacy.html" target="_blank">Privacy Policy</a>, and accept the
+      <a href="risk-disclaimer.html" target="_blank">Risk Disclaimer</a>.
+    </p>`;
+}
+
+/** Validates the form, creates the account (or emails a code to an existing one), goes to login. */
+async function signupAndContinue(prefix, { phoneRequired, next }) {
+  const email = document.getElementById(prefix + 'Email').value.trim();
+  const name = document.getElementById(prefix + 'Name').value.trim();
+  const phone = document.getElementById(prefix + 'Phone').value.trim();
+
+  if (!Validation.email(email)) return toast.error('Please enter a valid email address'), false;
+  if (!Validation.required(name)) return toast.error('Please enter your name'), false;
+  if ((phoneRequired || phone) && !Validation.phone(phone)) {
+    return toast.error('Please enter a valid mobile number, e.g. 024 123 4567'), false;
+  }
+
+  try {
+    const r = await API.signup(email, name, phone);
+    if (!r.success) return toast.error(r.message), false;
+    const q = new URLSearchParams({ email, sent: '1', ...(next ? { next } : {}) });
+    window.location.href = `login.html?${q}`;
+    return true;
+  } catch (error) {
+    console.error('Signup error:', error);
+    toast.error('Unable to reach Auralis AI. Please check your connection and try again.');
+    return false;
+  }
 }
 
 // ============================================
-// FREE PLAN SIGNUP
+// FREE PLAN
 // ============================================
 
 function handleFreePlan() {
@@ -52,214 +103,70 @@ function handleFreePlan() {
   new Modal({
     title: 'Start Your Free Plan',
     content: `
-      <form id="freePlanForm">
-        <div class="form-group">
-          <label class="form-label" for="freeEmail">Email Address *</label>
-          <input
-            type="email"
-            id="freeEmail"
-            class="form-input"
-            placeholder="your@email.com"
-            required
-          />
-          <span class="form-error" id="freeEmailError"></span>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="freeName">Full Name *</label>
-          <input
-            type="text"
-            id="freeName"
-            class="form-input"
-            placeholder="John Doe"
-            required
-          />
-        </div>
-
+      <form id="freePlanForm" onsubmit="return false">
+        ${accountFields('free', { phoneLabel: 'Phone Number (optional)', phoneRequired: false })}
         <div style="padding: var(--space-4); background: var(--bg-elevated); border-radius: var(--radius-md); margin-top: var(--space-4);">
           <p style="font-size: var(--text-sm); color: var(--text-secondary); margin: 0;">
-            ✓ 1 signal per day<br/>
-            ✓ Email delivery<br/>
-            ✓ Basic AI insights<br/>
-            ✓ No credit card required
+            ✓ First signal of each day by email<br/>
+            ✓ Trading tips<br/>
+            ✓ No card required
           </p>
         </div>
       </form>
     `,
     confirmText: 'Start Free',
-    onConfirm: async () => {
-      const email = document.getElementById('freeEmail').value.trim();
-      const name = document.getElementById('freeName').value.trim();
-
-      if (!Validation.email(email)) {
-        toast.error('Please enter a valid email address');
-        return;
-      }
-
-      if (!Validation.required(name)) {
-        toast.error('Please enter your name');
-        return;
-      }
-
-      try {
-        const response = await API.subscribe(email, null, 'free', name);
-
-        if (response.success) {
-          Auth.setSession(response.sessionToken, response.user);
-          goToDashboard('Welcome to Auralis AI! Redirecting to your dashboard...');
-        } else {
-          toast.error(response.message || 'Something went wrong. Please try again.');
-        }
-      } catch (error) {
-        console.error('Free signup error:', error);
-        toast.error('Unable to create account. Please check your connection and try again.');
-      }
-    }
+    closeOnConfirm: false,
+    onConfirm: () => signupAndContinue('free', { phoneRequired: false })
   });
 }
 
 // ============================================
-// PREMIUM PLAN SIGNUP WITH PAYSTACK
+// PREMIUM PLAN (Paystack)
 // ============================================
 
 function handlePremiumPlan() {
-  const amount = billingAmountGHS();
+  const amount = formatGHS(billingAmountGHS());
+  const summary = `
+    <div style="padding: var(--space-4); background: rgba(255, 184, 0, 0.1); border-radius: var(--radius-md); margin-top: var(--space-4); border: 1px solid rgba(255, 184, 0, 0.3);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2);">
+        <span style="font-weight: var(--font-semibold); color: var(--text-primary);">${billingLabel()}</span>
+        <span style="font-size: var(--text-xl); font-weight: var(--font-bold); color: var(--color-gold);">GHS ${amount}</span>
+      </div>
+      <p style="font-size: var(--text-sm); color: var(--text-secondary); margin: 0;">
+        ✓ Every signal and tip, as soon as it's found<br/>
+        ✓ Email + SMS delivery<br/>
+        ✓ Full signal history
+      </p>
+    </div>
+    <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-4); text-align: center;">
+      Secure payment via Paystack • Renews ${selectedBilling === 'annual' ? 'yearly' : 'monthly'} • Cancel anytime in your dashboard
+    </p>`;
+
+  // Logged in: straight to payment.
+  if (Auth.isAuthenticated()) {
+    new Modal({
+      title: 'Subscribe to Premium',
+      content: summary,
+      confirmText: 'Pay with Paystack',
+      closeOnConfirm: false,
+      onConfirm: () => startCheckout(selectedBilling)
+    });
+    return;
+  }
 
   new Modal({
     title: 'Subscribe to Premium',
     content: `
-      <form id="premiumPlanForm">
-        <div class="form-group">
-          <label class="form-label" for="premiumEmail">Email Address *</label>
-          <input
-            type="email"
-            id="premiumEmail"
-            class="form-input"
-            placeholder="your@email.com"
-            required
-          />
-          <small style="color: var(--text-muted); font-size: var(--text-xs);">
-            Already have a free account? Use the same email to upgrade it.
-          </small>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="premiumName">Full Name *</label>
-          <input
-            type="text"
-            id="premiumName"
-            class="form-input"
-            placeholder="John Doe"
-            required
-          />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="premiumPhone">Phone Number (for SMS) *</label>
-          <input
-            type="tel"
-            id="premiumPhone"
-            class="form-input"
-            placeholder="+233 24 123 4567"
-            required
-          />
-          <small style="color: var(--text-muted); font-size: var(--text-xs);">
-            Ghana format: +233 or 0
-          </small>
-        </div>
-
-        <div style="padding: var(--space-4); background: rgba(255, 184, 0, 0.1); border-radius: var(--radius-md); margin-top: var(--space-4); border: 1px solid rgba(255, 184, 0, 0.3);">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2);">
-            <span style="font-weight: var(--font-semibold); color: var(--text-primary);">${billingLabel()}</span>
-            <span style="font-size: var(--text-xl); font-weight: var(--font-bold); color: var(--color-gold);">GHS ${amount}</span>
-          </div>
-          <p style="font-size: var(--text-sm); color: var(--text-secondary); margin: 0;">
-            ✓ 3+ signals daily<br/>
-            ✓ Email + SMS delivery<br/>
-            ✓ Advanced AI insights<br/>
-            ✓ Real-time notifications
-          </p>
-        </div>
-
-        <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-4); text-align: center;">
-          Secure payment via Paystack • One-off payment, no automatic renewal
-        </p>
+      <form id="premiumPlanForm" onsubmit="return false">
+        ${accountFields('premium', { phoneLabel: 'Mobile Number (for SMS signals)', phoneRequired: true })}
+        ${summary}
       </form>
     `,
-    confirmText: 'Pay with Paystack',
-    onConfirm: () => {
-      processPremiumPayment(amount);
-    }
+    confirmText: 'Continue',
+    closeOnConfirm: false,
+    onConfirm: () => signupAndContinue('premium', { phoneRequired: true, next: `premium-${selectedBilling}` })
   });
 }
 
-function processPremiumPayment(amountGHS) {
-  const email = document.getElementById('premiumEmail').value.trim();
-  const name = document.getElementById('premiumName').value.trim();
-  const phone = document.getElementById('premiumPhone').value.trim();
-
-  if (!Validation.email(email)) {
-    toast.error('Please enter a valid email address');
-    return;
-  }
-
-  if (!Validation.required(name)) {
-    toast.error('Please enter your name');
-    return;
-  }
-
-  if (!Validation.phone(phone)) {
-    toast.error('Please enter a valid Ghana phone number');
-    return;
-  }
-
-  if (typeof PaystackPop === 'undefined') {
-    toast.error('Payment system not loaded. Please refresh the page.');
-    return;
-  }
-
-  const handler = PaystackPop.setup({
-    key: CONFIG.paystackPublicKey,
-    email: email,
-    amount: amountGHS * 100, // pesewas
-    currency: 'GHS',
-    ref: 'AURALIS_' + Date.now() + '_' + Math.floor(Math.random() * 1000000000),
-    metadata: {
-      custom_fields: [
-        { display_name: 'Name', variable_name: 'name', value: name },
-        { display_name: 'Phone', variable_name: 'phone', value: phone },
-        { display_name: 'Plan', variable_name: 'plan', value: 'premium_' + selectedBilling }
-      ]
-    },
-    callback: function(response) {
-      toast.info('Payment received. Verifying and setting up your account...');
-
-      (async () => {
-        try {
-          // The backend verifies the reference with Paystack before granting Premium.
-          const subscribeResponse = await API.subscribe(email, phone, 'premium', name, response.reference);
-
-          if (subscribeResponse.success) {
-            Auth.setSession(subscribeResponse.sessionToken, subscribeResponse.user);
-            goToDashboard('Welcome to Premium! Redirecting to your dashboard...');
-          } else {
-            toast.error((subscribeResponse.message || 'Account setup failed.') +
-              ' Contact support with reference: ' + response.reference);
-          }
-        } catch (error) {
-          console.error('Premium signup error:', error);
-          toast.error('Unable to verify payment. Contact support with reference: ' + response.reference);
-        }
-      })();
-    },
-    onClose: function() {
-      toast.warning('Payment cancelled');
-    }
-  });
-
-  handler.openIframe();
-}
-
-// Expose functions globally
 window.handleFreePlan = handleFreePlan;
 window.handlePremiumPlan = handlePremiumPlan;

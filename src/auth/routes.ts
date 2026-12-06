@@ -272,7 +272,7 @@ export function authRoutes(deps: Deps) {
   app.get('/me', requireSession, async c => {
     const { id, email, name } = c.get('user');
     const [prefs] = await db
-      .select({ phone: users.phone, signalEmails: users.signalEmails, signalSms: users.signalSms })
+      .select({ phone: users.phone, signalEmails: users.signalEmails, signalSms: users.signalSms, createdAt: users.createdAt })
       .from(users)
       .where(eq(users.id, id))
       .limit(1);

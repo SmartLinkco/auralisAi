@@ -26,6 +26,7 @@ export function depsFromEnv(): Deps {
       process.env.KALERT_API_KEY && process.env.KALERT_SENDER_ID
         ? kalertSms(process.env.KALERT_API_KEY, process.env.KALERT_SENDER_ID)
         : undefined,
+    enquiryTo: process.env.ENQUIRY_EMAIL || process.env.ALERT_EMAIL || undefined,
     alert: emailAlerts({ to: process.env.ALERT_EMAIL || undefined, mailer, limiter }),
     // Optional until billing goes live: billing routes answer 503 without it.
     paystack: paystackClient(process.env.PAYSTACK_SECRET_KEY ?? '', {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { log } from './lib/observe';
+import { accountRoutes } from './account/routes';
 import { authRoutes } from './auth/routes';
 import { billingRoutes } from './billing/routes';
 import type { Deps } from './deps';
@@ -64,6 +65,7 @@ export function createApp(deps: Deps) {
   const auth = authRoutes(deps);
   app.route('/', auth.routes);
   app.route('/', billingRoutes(deps, auth.requireSession));
+  app.route('/', accountRoutes(deps, auth.requireSession));
   app.route('/', unsubscribeRoutes(deps));
   app.route('/', signalRoutes(deps));
 

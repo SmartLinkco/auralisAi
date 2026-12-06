@@ -6,11 +6,10 @@
 // Configuration
 if (typeof CONFIG === 'undefined') {
   var CONFIG = {
-    apiUrl: '/api/proxy', // Use Vercel proxy to bypass CORS
-    paystackPublicKey: 'pk_test_1e1a90a12cbd41ded7cf2ed2d87a8676e4b38995',
-    premiumPriceGHS: 120,
-    premiumAnnualGHS: 1152, // 120 * 12 * 0.8; must match PLANS in backend/Code.gs
-    premiumPriceUSD: 20
+    apiUrl: '/api/v2',
+    // Must match PLANS in src/billing/plans.ts (owner decision 2026-12-06)
+    premiumPriceGHS: 299,
+    premiumAnnualGHS: 2870.4 // 299 * 12 * 0.8
   };
 }
 
@@ -228,83 +227,133 @@ class Modal {
 // ============================================
 
 const API = {
-  async call(endpoint, data = {}, method = 'POST') {
-    const body = { ...data };
-    const token = Auth.getToken();
-    if (token) body.sessionToken = token;
-
+  /**
+   * Calls the Auralis API (v2). The login lives in an HttpOnly cookie the browser sends itself;
+   * page scripts never see it. Answers keep the shape pages expect: { success, message, ... }.
+   */
+  async call(path, { method = 'GET', body } = {}) {
+    let response;
     try {
-      const response = await fetch(`${CONFIG.apiUrl}?action=${encodeURIComponent(endpoint)}`, {
-        method: method,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body)
+      response = await fetch(`${CONFIG.apiUrl}${path}`, {
+        method,
+        credentials: 'same-origin',
+        headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
       });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const result = await response.json();
-
-      // Session expired or revoked: clear it and send the user to log in.
-      if (result && result.code === 'AUTH_REQUIRED') {
-        Auth.clear();
-        if (!/login\.html$/.test(window.location.pathname)) {
-          window.location.href = 'login.html';
-        }
-      }
-
-      return result;
     } catch (error) {
       console.error('API Error:', error);
       throw error;
     }
+    const data = await response.json().catch(() => ({}));
+
+    // Not logged in (or the session expired): clear it and send the user to log in.
+    if (response.status === 401 && data.error === 'auth_required') {
+      Auth.clear();
+      if (!/login\.html$/.test(window.location.pathname)) {
+        window.location.href = 'login.html';
+      }
+      return { ...data, success: false, code: 'AUTH_REQUIRED', message: API.messageFor(data) };
+    }
+    return { ...data, success: response.ok && data.ok !== false, message: data.message || (response.ok ? '' : API.messageFor(data)) };
+  },
+
+  messageFor(data) {
+    const messages = {
+      rate_limited: `Too many attempts. Please wait ${data.retryAfter ? Math.ceil(data.retryAfter / 60) + ' minute(s)' : 'a little'} and try again.`,
+      invalid_email: 'Please enter a valid email address.',
+      invalid_input: 'Please check the details you entered.',
+      invalid_code: data.attemptsLeft !== undefined ? `That code is not right. ${data.attemptsLeft} attempt(s) left.` : 'That code is not right, or it has expired. Request a new one.',
+      code_expired: 'That code has expired. Request a new one.',
+      code_locked: 'Too many wrong attempts. Request a new code.',
+      email_failed: 'We could not send the email. Please try again in a minute.',
+      invalid_phone: 'Please enter a valid mobile number, e.g. 024 123 4567.',
+      already_subscribed: 'You already have an active Premium subscription.',
+      billing_unavailable: 'Payments are temporarily unavailable. Please try again later.',
+      payment_provider_error: 'The payment provider is not responding. Please try again shortly.',
+      no_active_subscription: 'You have no active subscription to cancel.',
+      cancel_unavailable: 'Please contact support to cancel your subscription.',
+      internal_error: 'Something went wrong on our side. Please try again.' + (data.requestId ? ` (ref ${data.requestId})` : '')
+    };
+    return messages[data.error] || 'Something went wrong. Please try again.';
   },
 
   requestOTP(email) {
-    return this.call('requestOTP', { email });
+    return this.call('/auth/request-code', { method: 'POST', body: { email } });
   },
 
-  verifyOTP(email, otp) {
-    return this.call('verifyOTP', { email, otp });
+  /** Logs in; on success the answer carries the full account from /me. */
+  async verifyOTP(email, code) {
+    const r = await this.call('/auth/verify-code', { method: 'POST', body: { email, code } });
+    if (!r.success) return r;
+    const me = await this.getUserData();
+    return me.success ? { ...me, success: true } : me;
   },
 
-  // Premium signups must pass the Paystack reference; the server verifies it.
-  subscribe(email, phone, plan, name = '', paymentReference = '') {
-    return this.call('subscribe', { email, phone, plan, name, paymentReference });
+  /** Creates a Free account and emails a login code (Premium is bought after logging in). */
+  signup(email, name, phone) {
+    return this.call('/auth/signup', { method: 'POST', body: { email, name, ...(phone ? { phone } : {}) } });
   },
 
   // The server decides which signals the user's plan allows.
-  getSignals(limit = 10) {
-    return this.call('getSignals', { limit });
+  async getSignals(limit = 20) {
+    const r = await this.call(`/signals?limit=${encodeURIComponent(limit)}`);
+    const results = { tp_hit: 'TP hit', sl_hit: 'SL hit', expired: 'Expired', cancelled: 'Cancelled' };
+    if (r.success && Array.isArray(r.signals)) {
+      r.signals = r.signals.map(s => ({ ...s, profitLoss: s.pips, result: results[s.result] || s.result }));
+    }
+    return r;
   },
 
   getUserData() {
-    return this.call('getUserData');
+    return this.call('/me');
   },
 
-  upgradeToPremium(paymentReference, phone = '') {
-    return this.call('upgradeToPremium', { paymentReference, phone });
+  updatePreferences(prefs) {
+    return this.call('/me/preferences', { method: 'PATCH', body: prefs });
+  },
+
+  /** Starts a Paystack checkout; on success the caller sends the browser to authorizationUrl. */
+  checkout(billing) {
+    return this.call('/billing/checkout', { method: 'POST', body: { billing } });
   },
 
   cancelSubscription() {
-    return this.call('cancelSubscription');
+    return this.call('/billing/cancel', { method: 'POST' });
   },
 
   deleteAccount() {
-    return this.call('deleteAccount');
+    return this.call('/me/delete', { method: 'POST' });
   },
 
   logout() {
-    return this.call('logout');
+    return this.call('/auth/logout', { method: 'POST' });
   },
 
   enterpriseInquiry(form) {
-    return this.call('enterpriseInquiry', form);
+    return this.call('/enterprise/inquiry', { method: 'POST', body: form });
   }
 };
+
+/** GHS amount for display: 299 -> "299", 2870.4 -> "2,870.40". */
+function formatGHS(amount) {
+  const whole = Number.isInteger(amount);
+  return Number(amount).toLocaleString('en-GH', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * Sends a logged-in user to Paystack for Premium ('monthly' | 'annual'). Paystack returns them to
+ * the dashboard, which waits for the payment to be confirmed by Paystack's webhook.
+ */
+async function startCheckout(billing) {
+  const r = await API.checkout(billing === 'annual' ? 'annual' : 'monthly');
+  if (r.success && r.authorizationUrl) {
+    window.location.href = r.authorizationUrl;
+    return true;
+  }
+  if (r.code !== 'AUTH_REQUIRED') toast.error(r.message);
+  if (r.error === 'already_subscribed') setTimeout(() => (window.location.href = 'dashboard.html'), 1500);
+  return false;
+}
 
 // ============================================
 // LOCAL STORAGE UTILITIES
@@ -351,52 +400,46 @@ const Storage = {
 // ============================================
 
 const Auth = {
+  /** Last known account, for showing the page quickly; the server is always the authority. */
   getCurrentUser() {
     return Storage.get('user');
   },
 
-  getToken() {
-    return Storage.get('sessionToken');
-  },
-
-  /** Map the backend user shape ({ userId, ... }) to the frontend shape ({ id, ... }). */
-  fromServer(u) {
+  /** Maps GET /me ({ user, plan, subscription }) to the shape pages use. */
+  fromServer(me) {
+    const u = me.user || {};
     return {
-      id: u.userId,
+      id: u.id,
       email: u.email,
       name: u.name,
-      phone: u.phone,
-      plan: u.plan,
-      status: u.status,
-      createdAt: u.createdAt,
-      subscription: u.subscription || null
+      phone: u.phone || '',
+      signalEmails: u.signalEmails !== false,
+      signalSms: u.signalSms !== false,
+      createdAt: u.createdAt || null,
+      plan: me.plan || 'free',
+      subscription: me.subscription || null
     };
-  },
-
-  setSession(token, serverUser) {
-    Storage.set('sessionToken', token);
-    Storage.set('user', this.fromServer(serverUser));
   },
 
   setCurrentUser(user) {
     Storage.set('user', user);
   },
 
+  /** A hint only: the HttpOnly cookie can't be read here, so the server confirms on each call. */
   isAuthenticated() {
-    // Users saved before sessions existed have no token and must log in again.
-    return !!this.getToken() && !!this.getCurrentUser();
+    return !!this.getCurrentUser();
   },
 
   clear() {
     Storage.remove('user');
-    Storage.remove('sessionToken');
+    Storage.remove('sessionToken'); // left over from the old site
   },
 
   async logout() {
     try {
-      if (this.getToken()) await API.logout();
+      await API.logout();
     } catch (e) {
-      // Best effort: the local session is cleared regardless.
+      // Best effort: the local copy is cleared regardless.
     }
     this.clear();
     window.location.href = 'index.html';
@@ -463,9 +506,9 @@ const Validation = {
   },
   
   phone(phone) {
-    // Ghana phone number format
-    const re = /^(\+233|0)[2-9]\d{8}$/;
-    return re.test(phone.replace(/\s/g, ''));
+    // Ghana mobile numbers (02x / 05x); landlines (03x) can't receive SMS. Same rule as the server.
+    const re = /^(\+233|0)[25]\d{8}$/;
+    return re.test(String(phone).replace(/[\s()-]/g, ''));
   },
   
   required(value) {

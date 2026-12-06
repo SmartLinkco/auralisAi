@@ -160,8 +160,8 @@
           <!-- Additional Links -->
           <div class="login-links">
             <p>
-              Don't have an account? 
-              <a href="pricing.html">Subscribe Now</a>
+              New to Auralis AI?
+              <a href="pricing.html?signup=free">Create a free account</a>
             </p>
           </div>
         </div>
@@ -250,9 +250,14 @@
   <script src="assets/js/main.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      // ?next=premium-monthly|premium-annual: continue to payment after logging in
+      const nextBilling = (params.get('next') || '').match(/^premium-(monthly|annual)$/)?.[1] || null;
+      const afterLogin = () => (nextBilling ? startCheckout(nextBilling) : (window.location.href = 'dashboard.html'));
+
       // Check if already logged in
       if (Auth.isAuthenticated()) {
-        window.location.href = 'dashboard.html';
+        afterLogin();
         return;
       }
 
@@ -267,6 +272,23 @@
 
       let otpRequested = false;
       let currentEmail = '';
+
+      const showCodeStep = (email) => {
+        currentEmail = email;
+        otpRequested = true;
+        emailInput.value = email;
+        otpSection.style.display = 'block';
+        emailInput.disabled = true;
+        loginBtn.textContent = 'Verify & Proceed';
+        resendBtn.style.display = 'block';
+        setTimeout(() => otpInput.focus(), 100);
+      };
+
+      // Arriving from signup: the code has already been emailed.
+      if (params.get('sent') === '1' && Validation.email(params.get('email') || '')) {
+        showCodeStep(params.get('email'));
+        showToast('We emailed you a 6-digit login code.', 'success');
+      }
 
       loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -291,22 +313,10 @@
             const data = await API.requestOTP(email);
 
             if (data.success) {
-              // OTP sent successfully
-              currentEmail = email;
-              otpRequested = true;
-              
               hideLoading(loginBtn);
-              
-              // Show OTP input section
-              otpSection.style.display = 'block';
-              emailInput.disabled = true;
-              loginBtn.textContent = 'Verify & Proceed';
-              resendBtn.style.display = 'block';
-              
-              showToast('Verification code sent to your email!', 'success');
-              
-              // Focus on OTP input
-              setTimeout(() => otpInput.focus(), 100);
+              showCodeStep(email);
+              // The server doesn't say whether the email has an account.
+              showToast(data.message || 'If an account exists for this email, a code has been sent.', 'success');
             } else {
               console.error('OTP request failed:', data);
               showToast(data.message || 'Failed to send verification code', 'error');
@@ -333,16 +343,10 @@
             const data = await API.verifyOTP(currentEmail, otp);
 
             if (data.success) {
-              // Save the session token and user returned by the server
-              Auth.setSession(data.sessionToken, data.user);
-
-              // Show success message
-              showToast('Login successful! Redirecting...', 'success');
-
-              // Redirect to dashboard
-              setTimeout(() => {
-                window.location.href = 'dashboard.html';
-              }, 1000);
+              // The login itself is an HttpOnly cookie; keep a copy of the account for display.
+              Auth.setCurrentUser(Auth.fromServer(data));
+              showToast(nextBilling ? 'Logged in. Taking you to payment...' : 'Login successful! Redirecting...', 'success');
+              setTimeout(afterLogin, 800);
             } else {
               hideLoading(loginBtn);
               otpError.textContent = data.message || 'Invalid verification code';
@@ -364,7 +368,7 @@
           const data = await API.requestOTP(currentEmail);
 
           if (data.success) {
-            showToast('New verification code sent!', 'success');
+            showToast(data.message || 'If an account exists for this email, a new code has been sent.', 'success');
             otpInput.value = '';
             otpInput.focus();
           } else {

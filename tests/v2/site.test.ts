@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { PLANS } from '../../src/billing/plans';
 
 const pages = readdirSync('.').filter(f => f.endsWith('.html'));
 const html = (f: string) => readFileSync(f, 'utf8');
@@ -29,5 +30,20 @@ describe('static site', () => {
     expect(html('risk-disclaimer.html')).toContain('never show a score above 95%');
     expect(html('privacy.html')).toContain('auralis_session');
     expect(html('terms.html')).toMatch(/first trade signal of each day \(UTC\)/);
+  });
+
+  it('shows the prices the server charges', () => {
+    const js = html('assets/js/main.js');
+    const monthly = Number(js.match(/premiumPriceGHS:\s*([\d.]+)/)![1]);
+    const annual = Number(js.match(/premiumAnnualGHS:\s*([\d.]+)/)![1]);
+    expect(Math.round(monthly * 100)).toBe(PLANS.monthly.amountMinor);
+    expect(Math.round(annual * 100)).toBe(PLANS.annual.amountMinor);
+    expect(html('pricing.html')).toContain(`id="premiumPrice">${monthly}<`);
+  });
+
+  it('no longer uses the old Apps Script client or the Paystack popup', () => {
+    for (const f of [...pages, 'assets/js/main.js', 'assets/js/dashboard.js', 'assets/js/pricing.js']) {
+      expect(html(f), f).not.toMatch(/js\.paystack\.co|PaystackPop|\/api\/proxy|sessionToken: token/);
+    }
   });
 });

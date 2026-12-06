@@ -27,6 +27,8 @@ export interface Deps {
   cronSecret?: string;
   /** Premium signal SMS (Kalert); skipped when not configured */
   sms?: SmsSender;
+  /** where enterprise enquiries go; falls back to the alert address */
+  enquiryTo?: string;
   /** keys the OTP code hashes */
   secret: string;
   /** Secure cookies; false only for local http testing */

@@ -10,6 +10,17 @@
   <link rel="stylesheet" href="assets/css/variables.css">
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/components.css">
+  <style>
+    .pref-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+    .pref-title { display: block; font-weight: var(--font-semibold); margin-bottom: var(--space-1); }
+    .pref-hint { display: block; font-size: var(--text-sm); color: var(--text-muted); }
+    .pref-switch { appearance: none; -webkit-appearance: none; flex: none; width: 52px; height: 28px; border-radius: 999px; background: var(--bg-elevated); position: relative; cursor: pointer; transition: background 0.2s; }
+    .pref-switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-muted); transition: transform 0.2s, background 0.2s; }
+    .pref-switch:checked { background: var(--color-success); }
+    .pref-switch:checked::after { transform: translateX(24px); background: #fff; }
+    .pref-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+    .pref-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  </style>
 </head>
 <body>
   
@@ -88,7 +99,7 @@
           <div>
             <h3 style="margin-bottom: var(--space-2);">🚀 Upgrade to Premium</h3>
             <p style="margin: 0; color: var(--text-secondary);">
-              Get 3+ signals daily with SMS alerts for just GHS 120/month
+              Every signal as soon as it's found, with SMS alerts, from GHS 299/month
             </p>
           </div>
           <button class="btn btn-primary" onclick="upgradeToPremium()">
@@ -179,8 +190,11 @@
             </div>
             
             <div class="form-group">
-              <label class="form-label">Phone</label>
-              <input type="tel" class="form-input" id="settingsPhone" readonly>
+              <label class="form-label" for="settingsPhone">Mobile number (for SMS signals)</label>
+              <div style="display: flex; gap: var(--space-3);">
+                <input type="tel" class="form-input" id="settingsPhone" placeholder="024 123 4567" autocomplete="tel">
+                <button type="button" class="btn btn-outline btn-sm" id="savePhoneBtn">Save</button>
+              </div>
             </div>
             
             <div class="form-group">
@@ -202,33 +216,22 @@
           <!-- Notification Preferences -->
           <div class="card" style="margin-bottom: var(--space-6);">
             <h3 style="margin-bottom: var(--space-4);">Notification Preferences</h3>
-            
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle);">
-              <div>
-                <div style="font-weight: var(--font-semibold); margin-bottom: var(--space-1);">Email Notifications</div>
-                <div style="font-size: var(--text-sm); color: var(--text-muted);">Receive signals via email</div>
-              </div>
-              <label style="position: relative; display: inline-block; width: 56px; height: 28px;">
-                <input type="checkbox" id="emailNotif" checked disabled style="opacity: 0; width: 0; height: 0;">
-                <span style="position: absolute; cursor: pointer; inset: 0; background: var(--color-success); border-radius: var(--radius-full); transition: var(--transition-base);"></span>
-                <span style="position: absolute; cursor: pointer; right: 4px; bottom: 4px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: var(--transition-base);"></span>
-              </label>
-            </div>
-            
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0;">
-              <div>
-                <div style="font-weight: var(--font-semibold); margin-bottom: var(--space-1);">
-                  SMS Notifications
-                  <span class="badge badge-premium" style="margin-left: var(--space-2); font-size: var(--text-xs);">PREMIUM</span>
-                </div>
-                <div style="font-size: var(--text-sm); color: var(--text-muted);">Receive signals via SMS</div>
-              </div>
-              <label style="position: relative; display: inline-block; width: 56px; height: 28px;">
-                <input type="checkbox" id="smsNotif" disabled style="opacity: 0; width: 0; height: 0;">
-                <span style="position: absolute; cursor: not-allowed; inset: 0; background: var(--bg-elevated); border-radius: var(--radius-full); opacity: 0.5;"></span>
-                <span style="position: absolute; cursor: not-allowed; left: 4px; bottom: 4px; width: 20px; height: 20px; background: var(--text-muted); border-radius: 50%;"></span>
-              </label>
-            </div>
+
+            <label class="pref-row" for="emailNotif">
+              <span>
+                <span class="pref-title">Email signals</span>
+                <span class="pref-hint">Signals and tips by email</span>
+              </span>
+              <input type="checkbox" id="emailNotif" class="pref-switch">
+            </label>
+
+            <label class="pref-row" for="smsNotif" style="border-bottom: none;">
+              <span>
+                <span class="pref-title">SMS signals <span class="badge badge-premium" style="margin-left: var(--space-2); font-size: var(--text-xs);">PREMIUM</span></span>
+                <span class="pref-hint" id="smsHint">Trade signals by text message</span>
+              </span>
+              <input type="checkbox" id="smsNotif" class="pref-switch" disabled>
+            </label>
           </div>
 
           <!-- Danger Zone -->
@@ -294,8 +297,6 @@
     }
   </style>
   
-  <!-- Paystack -->
-  <script src="https://js.paystack.co/v1/inline.js"></script>
   
   <!-- Scripts -->
   <script src="assets/js/main.js"></script>
