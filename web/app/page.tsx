@@ -35,7 +35,7 @@ export default function Home() {
               See Premium, GHS {ghs(PRICE.monthly)}/month
             </Link>
           </div>
-          <p className={s.heroNote}>No card needed for the free plan. Premium by mobile money or card.</p>
+          <p className={s.heroNote}>No card needed for the free plan.</p>
           <div className={s.heroLive}>
             <NextCheck />
             <a className={s.brokerLink} href="#broker">

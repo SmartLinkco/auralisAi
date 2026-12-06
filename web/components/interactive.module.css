@@ -290,11 +290,6 @@
   min-height: 56px;
 }
 
-.bandInner > .disclose {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: #a9b0cc;
-}
 
 @media (max-width: 760px) {
   .calc {

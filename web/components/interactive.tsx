@@ -229,7 +229,6 @@ export function BrokerBand({ id }: { id?: string }) {
         <div className={s.bandCtas}>
           <ExnessButton />
         </div>
-        <p className={s.disclose}>Auralis AI may earn a commission if you open an account through this link. Trading carries risk.</p>
       </div>
     </section>
   );
