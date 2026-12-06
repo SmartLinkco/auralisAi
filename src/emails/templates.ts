@@ -1,21 +1,104 @@
 /**
- * Transactional and signal emails (P1-06). Plain text always; simple HTML for signals.
- * Everything that comes from users or the AI is escaped before it goes into HTML.
+ * Transactional and signal emails (P1-06), in the website's look: light ground, white card, the
+ * cyan-to-violet field as a thin band, navy ink, monospace prices, green/red for take profit/stop loss.
+ * Plain text always goes with the HTML. Everything from users or the AI is escaped before it goes in.
+ * Email HTML is table-based with inline styles: that is what Gmail, Outlook and phone clients render.
  */
 import type { Mail } from '../services/mailer.js';
 
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
+const SITE = 'https://auralis.thetradinghouracademy.live';
+
 const RISK =
-  'Trading forex and gold carries a high level of risk and may not be suitable for every investor. ' +
+  'Trading forex carries a high level of risk and may not be suitable for everyone. ' +
   'Signals are analysis, not financial advice. Never risk money you cannot afford to lose.';
+
+/* ---------- Brand ---------- */
+
+const C = {
+  bg: '#f7f8fc',
+  card: '#ffffff',
+  ink: '#0d1330',
+  ink2: '#4a5373',
+  ink3: '#6b7391',
+  line: '#e3e6f0',
+  soft: '#f1f3f9',
+  buy: '#0f7a4a',
+  buyBg: '#e3f5ec',
+  sell: '#c2341f',
+  sellBg: '#fbe9e6',
+  violet: '#5f7cf2'
+};
+const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
+
+/** Split a tip written as "Intro. • point • point" (or with "- " lines) into its intro and points. */
+export function tipParts(text: string): { intro: string; points: string[] } {
+  const parts = text
+    .split(/\s*•\s*|\n\s*[-*]\s+/)
+    .map(p => p.trim())
+    .filter(Boolean);
+  return { intro: parts[0] ?? '', points: parts.slice(1) };
+}
+
+/** The shared frame: logo, the field band, a white card, the risk line and optional footer links. */
+function layout(o: { preheader: string; body: string; footer?: string }) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Auralis AI</title></head>
+<body style="margin:0;padding:0;background:${C.bg};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 20px">
+<a href="${SITE}" style="text-decoration:none;color:${C.ink};font:650 17px/1 ${SANS}">
+<img src="${SITE}/auralis.png" width="28" height="27" alt="" style="vertical-align:middle;border:0;margin-right:8px">Auralis AI</a>
+</td></tr>
+<tr><td style="background:${C.card};border:1px solid ${C.line};border-radius:20px;overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td height="6" style="height:6px;line-height:6px;font-size:0;background:${C.violet};background-image:linear-gradient(90deg,#33c9ef,#5f7cf2,#7d5cf0)">&nbsp;</td></tr>
+<tr><td style="padding:32px 32px 28px;font:400 16px/1.6 ${SANS};color:${C.ink}">${o.body}</td></tr>
+</table>
+</td></tr>
+<tr><td style="padding:24px 8px 0;font:400 12px/1.6 ${SANS};color:${C.ink3}">
+${esc(RISK)}${o.footer ? `<br><br>${o.footer}` : ''}<br><br>Auralis AI · Accra, Ghana
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+}
+
+const h1 = (t: string) => `<h1 style="margin:0 0 12px;font:650 26px/1.2 ${SANS};letter-spacing:-0.5px;color:${C.ink}">${t}</h1>`;
+const p = (t: string, color = C.ink2) => `<p style="margin:0 0 16px;font:400 16px/1.6 ${SANS};color:${color}">${t}</p>`;
+const button = (href: string, label: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 4px"><tr><td style="border-radius:999px;background:${C.ink}">` +
+  `<a href="${esc(href)}" style="display:inline-block;padding:14px 28px;font:600 15px/1 ${SANS};color:#ffffff;text-decoration:none;border-radius:999px">${label}</a>` +
+  `</td></tr></table>`;
+
+function codeBlock(code: string, minutes: number) {
+  return (
+    `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr>` +
+    `<td style="background:${C.soft};border:1px solid ${C.line};border-radius:14px;padding:18px 28px;font:600 32px/1 ${MONO};letter-spacing:8px;color:${C.ink}">${esc(code)}</td>` +
+    `</tr></table>` +
+    p(`It expires in ${minutes} minutes. If you didn&rsquo;t ask for it, you can ignore this email.`, C.ink3)
+  );
+}
+
+/* ---------- Login and welcome ---------- */
 
 export function loginCodeEmail(to: string, code: string, minutes: number): Mail {
   return {
     to,
     subject: `${code} is your Auralis AI login code`,
-    text: `Your Auralis AI login code is ${code}\n\nIt expires in ${minutes} minutes. If you didn't ask for it, you can ignore this email.`
+    text: `Your Auralis AI login code is ${code}\n\nIt expires in ${minutes} minutes. If you didn't ask for it, you can ignore this email.`,
+    html: layout({
+      preheader: `Your login code is ${code}`,
+      body: h1('Your login code') + p('Enter this code on the Auralis AI login page.') + codeBlock(code, minutes)
+    })
   };
 }
 
@@ -26,9 +109,19 @@ export function welcomeEmail(to: string, name: string, code: string, minutes: nu
     subject: `Welcome to Auralis AI: your code is ${code}`,
     text:
       `${hi}\n\nWelcome to Auralis AI. Your account is on the Free plan: the first trade signal each day, ` +
-      `plus trading tips.\n\nYour login code is ${code}. It expires in ${minutes} minutes.\n\n${RISK}`
+      `plus trading tips.\n\nYour login code is ${code}. It expires in ${minutes} minutes.\n\n${RISK}`,
+    html: layout({
+      preheader: `Welcome. Your login code is ${code}`,
+      body:
+        h1('Welcome to Auralis AI') +
+        p(`${esc(hi)} your account is on the Free plan: the first trade signal of each day, plus trading tips, by email.`) +
+        p('Your login code:', C.ink) +
+        codeBlock(code, minutes)
+    })
   };
 }
+
+/* ---------- Signals and tips ---------- */
 
 export interface SignalEmailData {
   type: 'signal' | 'tip';
@@ -42,11 +135,51 @@ export interface SignalEmailData {
   insight: string;
 }
 
+/** Prices as the site shows them: 3 decimals for yen pairs, 5 otherwise. */
+const px = (pair: string | null, v: string | null) => {
+  const n = Number(v);
+  return v === null || v === '' || !Number.isFinite(n) ? (v ?? '') : n.toFixed(pair?.includes('JPY') ? 3 : 5);
+};
+
+function levels(s: SignalEmailData) {
+  const cell = (label: string, value: unknown, color: string, edge: string) =>
+    `<td width="50%" style="padding:14px 16px;${edge}">` +
+    `<div style="font:400 12px/1.4 ${SANS};color:${C.ink3}">${label}</div>` +
+    `<div style="font:600 20px/1.3 ${MONO};color:${color}">${esc(value)}</div></td>`;
+  const b = `border-bottom:1px solid ${C.line};`;
+  const r = `border-right:1px solid ${C.line};`;
+  return (
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:14px;border-collapse:separate;margin:4px 0 20px">` +
+    `<tr>${cell('Entry', px(s.pair, s.entry), C.ink, b + r)}${cell('Stop loss', px(s.pair, s.stopLoss), C.sell, b)}</tr>` +
+    `<tr>${cell('Take profit', px(s.pair, s.takeProfit), C.buy, r)}${cell('Confidence', s.confidence === null ? '—' : `${s.confidence}%`, C.ink, '')}</tr>` +
+    `</table>`
+  );
+}
+
+function tipBody(title: string, insight: string) {
+  const { intro, points } = tipParts(insight);
+  const list = points.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 8px">` +
+      points
+        .map(
+          pt =>
+            `<tr><td width="28" valign="top" style="padding:10px 0;border-top:1px solid ${C.line};font:700 15px/1.5 ${SANS};color:${C.buy}">&#10003;</td>` +
+            `<td style="padding:10px 0;border-top:1px solid ${C.line};font:400 15px/1.5 ${SANS};color:${C.ink}">${esc(pt)}</td></tr>`
+        )
+        .join('') +
+      `</table>`
+    : '';
+  return (
+    `<div style="margin:0 0 10px;font:600 13px/1 ${SANS};color:${C.violet}">Trading tip</div>` +
+    h1(esc(title)) +
+    p(esc(intro).replace(/\n/g, '<br>')) +
+    list
+  );
+}
+
 export function signalEmail(to: string, s: SignalEmailData, links: { dashboard: string; unsubscribe: string }): Mail {
   const footerText = `\n\n${RISK}\n\nStop signal emails: ${links.unsubscribe}`;
-  const footerHtml =
-    `<p style="color:#888;font-size:12px">${esc(RISK)}</p>` +
-    `<p style="color:#888;font-size:12px"><a href="${esc(links.unsubscribe)}">Stop signal emails</a></p>`;
+  const footerHtml = `<a href="${esc(links.unsubscribe)}" style="color:${C.ink3};text-decoration:underline">Stop signal emails</a>`;
   const headers = {
     'List-Unsubscribe': `<${links.unsubscribe}>`,
     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
@@ -54,15 +187,24 @@ export function signalEmail(to: string, s: SignalEmailData, links: { dashboard: 
 
   if (s.type === 'tip') {
     const title = s.title || 'Trading tip';
+    const { intro, points } = tipParts(s.insight);
     return {
       to,
       subject: `Auralis tip: ${title}`,
-      text: `${title}\n\n${s.insight}${footerText}`,
-      html: `<h2>${esc(title)}</h2><p>${esc(s.insight).replace(/\n/g, '<br>')}</p>${footerHtml}`,
+      text: `${title}\n\n${intro}${points.map(pt => `\n- ${pt}`).join('')}${footerText}`,
+      html: layout({
+        preheader: intro.slice(0, 120),
+        body: tipBody(title, s.insight) + `<div style="height:8px"></div>` + button(links.dashboard, 'Open your dashboard'),
+        footer: footerHtml
+      }),
       headers
     };
   }
 
+  const buy = s.direction === 'BUY';
+  const badge =
+    `<span style="display:inline-block;padding:5px 10px;border-radius:8px;font:700 12px/1 ${SANS};letter-spacing:0.5px;` +
+    `background:${buy ? C.buyBg : C.sellBg};color:${buy ? C.buy : C.sell};vertical-align:middle">${esc(s.direction)}</span>`;
   const rows: Array<[string, unknown]> = [
     ['Entry', s.entry],
     ['Stop loss', s.stopLoss],
@@ -76,11 +218,19 @@ export function signalEmail(to: string, s: SignalEmailData, links: { dashboard: 
       `${s.direction} ${s.pair}\n\n` +
       rows.map(([k, v]) => `${k}: ${v}`).join('\n') +
       `\n\n${s.insight}\n\nDashboard: ${links.dashboard}${footerText}`,
-    html:
-      `<h2>${esc(s.direction)} ${esc(s.pair)}</h2>` +
-      `<table cellpadding="4">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>` +
-      `<p>${esc(s.insight).replace(/\n/g, '<br>')}</p>` +
-      `<p><a href="${esc(links.dashboard)}">Open your dashboard</a></p>${footerHtml}`,
+    html: layout({
+      preheader: `${s.direction} ${s.pair} at ${s.entry}, stop loss ${s.stopLoss}, take profit ${s.takeProfit}`,
+      body:
+        `<div style="margin:0 0 14px">${badge}<span style="font:650 26px/1.2 ${SANS};letter-spacing:-0.5px;color:${C.ink};vertical-align:middle;margin-left:10px">${esc(s.pair)}</span></div>` +
+        p('A new signal just passed every check.', C.ink3) +
+        levels(s) +
+        (s.insight
+          ? `<div style="margin:0 0 6px;font:600 14px/1.4 ${SANS};color:${C.ink}">Why this setup</div>` + p(esc(s.insight).replace(/\n/g, '<br>'))
+          : '') +
+        button(links.dashboard, 'Open in your dashboard') +
+        `<p style="margin:16px 0 0;font:400 13px/1.5 ${SANS};color:${C.ink3}">Size the trade so the stop loss costs no more than you can afford to lose.</p>`,
+      footer: footerHtml
+    }),
     headers
   };
 }

@@ -89,7 +89,7 @@ export async function deliverSignal(deps: Deps, signalId: string): Promise<Deliv
       await deps.mailer.sendBatch(
         toSend.map(r =>
           signalEmail(r.email, signal, {
-            dashboard: `${deps.appUrl ?? ''}/dashboard.html`,
+            dashboard: `${deps.appUrl ?? ''}/dashboard`,
             unsubscribe: unsubscribeUrl(deps, r.id)
           })
         )

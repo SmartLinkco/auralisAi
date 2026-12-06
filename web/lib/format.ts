@@ -49,3 +49,12 @@ export const RESULT_LABEL: Record<string, string> = {
 /** Ghana mobile: 02x / 05x, local or +233 (landlines refused, as the server does). */
 export const validPhone = (v: string) => /^(\+233|0)[25]\d{8}$/.test(v.replace(/[\s-]/g, ''));
 export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
+/** Split a tip written as "Intro. • point • point" (or with "- " lines) into its intro and points. */
+export function tipParts(text: string | null): { intro: string; points: string[] } {
+  const parts = (text ?? '')
+    .split(/\s*•\s*|\n\s*[-*]\s+/)
+    .map(p => p.trim())
+    .filter(Boolean);
+  return { intro: parts[0] ?? '', points: parts.slice(1) };
+}

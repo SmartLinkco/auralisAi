@@ -34,8 +34,13 @@ const db = drizzle(client, { schema });
 await migrate(db, { migrationsFolder: './drizzle' });
 await db.insert(schema.signals).values([
   {
+    type: 'tip', title: 'Understanding Support & Resistance Zones',
+    insight: 'Support and resistance zones are price levels where the market has historically shown strong reactions. These zones act as psychological barriers where buyers and sellers battle for control. Mastering these zones is crucial for timing entries and exits. • Mark major horizontal levels where price reversed multiple times • Look for confluence with round numbers (1.1000, 1.2000, etc.) • Stronger zones have more touches and longer consolidation periods • When support breaks, it often becomes resistance (and vice versa) • Enter near support in uptrends, near resistance in downtrends',
+    generator: 'dev', status: 'live', createdAt: new Date(Date.now() - 2 * 3600e3)
+  },
+  {
     type: 'tip', title: 'Risk 1-2% per trade', insight: 'Size every position so a stop-out costs at most 1-2% of your account.',
-    generator: 'dev', status: 'live', createdAt: new Date(Date.now() - 3 * 3600e3)
+    generator: 'dev', status: 'live', createdAt: new Date(Date.now() - 30 * 3600e3)
   },
   {
     type: 'signal', pair: 'EUR/JPY', direction: 'SELL', entry: '174.076', stopLoss: '174.16', takeProfit: '173.467',

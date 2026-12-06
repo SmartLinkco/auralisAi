@@ -319,18 +319,132 @@
   grid-column: 1 / -1;
 }
 
-.tips ul {
-  list-style: none;
-  margin: 0;
-  padding: 0 var(--s-5) var(--s-4);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+.tipsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--s-4);
+  padding: var(--s-5) var(--s-6) 0;
 }
 
-.tips li p {
+.tipsHead h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.tipIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #f5b300 18%, var(--surface));
+  color: #a86f00;
+}
+
+[data-theme='dark'] .tipIcon {
+  color: #f5c542;
+}
+
+.tipNav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.tipNav span {
+  margin-right: 6px;
+}
+
+.tipBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: clamp(24px, 4vw, 56px);
+  padding: var(--s-4) var(--s-6) var(--s-6);
+  animation: tipIn 320ms var(--ease-out);
+}
+
+.tipSingle {
+  grid-template-columns: minmax(0, 68ch);
+}
+
+.tipLead {
+  display: grid;
+  align-content: start;
+  gap: var(--s-3);
+}
+
+.tipLead h3 {
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.tipLead p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.65;
+}
+
+.tipLead > span {
+  font-size: 0.8125rem;
+}
+
+.tipPoints {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  align-content: start;
+}
+
+.tipPoints li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.55;
+}
+
+.tipPoints li:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.tipPoints svg {
   margin-top: 4px;
+  color: var(--buy);
+}
+
+@keyframes tipIn {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tipBody {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .tipBody {
+    grid-template-columns: 1fr;
+    padding: var(--s-3) var(--s-5) var(--s-5);
+  }
+
+  .tipsHead {
+    padding: var(--s-4) var(--s-5) 0;
+  }
 }
 
 .skel {

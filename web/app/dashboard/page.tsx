@@ -1,13 +1,13 @@
 'use client';
 
-import { ArrowRight, Calculator, History, LayoutGrid, LogOut, Settings, Lightbulb, X } from 'lucide-react';
+import { ArrowRight, Calculator, Check, ChevronLeft, ChevronRight, History, LayoutGrid, LogOut, Settings, Lightbulb, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
 import { Dialog, PaymentMethod, Spinner } from '@/components/dialog';
 import { CopyLevels, ExnessButton, NextCheck, SizeCalc } from '@/components/interactive';
 import { api, startCheckout, type Billing, type Me, type PayMethod, type Signal } from '@/lib/api';
-import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, validPhone } from '@/lib/format';
+import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, tipParts, validPhone } from '@/lib/format';
 import { logout, storeMe, useMe } from '@/lib/session';
 import s from './dashboard.module.css';
 
@@ -321,24 +321,58 @@ function SignalsTab(p: {
         {p.current ? <SignalDetail key={p.current.id} x={p.current} usdJpy={p.usdJpy} /> : <div className={s.empty}><p className="muted">Select a signal to see its levels.</p></div>}
       </section>
 
-      {p.tips.length ? (
-        <section className={`${s.panel} ${s.tips}`} aria-labelledby="tips-h">
-          <div className={s.panelHead}>
-            <h2 id="tips-h">
-              <Lightbulb size={16} aria-hidden /> Tips
-            </h2>
+      {p.tips.length ? <TipsPanel tips={p.tips} /> : null}
+    </div>
+  );
+}
+
+/** Trading tips: the newest first, one at a time, its points as a checklist. */
+function TipsPanel({ tips }: { tips: Signal[] }) {
+  const [i, setI] = useState(0);
+  const t = tips[i] ?? tips[0]!;
+  const { intro, points } = tipParts(t.insight);
+  const go = (d: number) => setI(n => (n + d + tips.length) % tips.length);
+  return (
+    <section className={`${s.panel} ${s.tips}`} aria-labelledby="tips-h" aria-roledescription="carousel">
+      <div className={s.tipsHead}>
+        <h2 id="tips-h">
+          <span className={s.tipIcon} aria-hidden>
+            <Lightbulb size={16} />
+          </span>
+          Trading tip
+        </h2>
+        {tips.length > 1 ? (
+          <div className={s.tipNav}>
+            <span className="muted num" aria-live="polite">
+              {i + 1} / {tips.length}
+            </span>
+            <button type="button" className="icon-btn" aria-label="Previous tip" onClick={() => go(-1)}>
+              <ChevronLeft size={18} aria-hidden />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Next tip" onClick={() => go(1)}>
+              <ChevronRight size={18} aria-hidden />
+            </button>
           </div>
-          <ul>
-            {p.tips.slice(0, 4).map(t => (
-              <li key={t.id}>
-                <strong>{t.title}</strong>
-                <p className="muted">{t.insight}</p>
+        ) : null}
+      </div>
+      <div key={t.id} className={`${s.tipBody} ${points.length ? '' : s.tipSingle}`}>
+        <div className={s.tipLead}>
+          <h3>{t.title ?? 'Trading tip'}</h3>
+          <p>{intro}</p>
+          <span className="muted">{date(t.timestamp)}</span>
+        </div>
+        {points.length ? (
+          <ul className={s.tipPoints}>
+            {points.map(pt => (
+              <li key={pt}>
+                <Check size={16} aria-hidden />
+                <span>{pt}</span>
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
