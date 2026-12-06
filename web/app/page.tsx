@@ -1,6 +1,7 @@
-import { ArrowRight, Check, ExternalLink, Mail, MessageSquareText, MonitorSmartphone } from 'lucide-react';
+import { ArrowRight, Check, Mail, MessageSquareText, MonitorSmartphone } from 'lucide-react';
 import Link from 'next/link';
 import { Page } from '@/components/chrome';
+import { BrokerBand, NextCheck, SizeDemo } from '@/components/interactive';
 import { DashboardPreview, Levels, SmsCard } from '@/components/product';
 import { EXAMPLES } from '@/lib/examples';
 import { PRICE, ghs } from '@/lib/format';
@@ -35,6 +36,12 @@ export default function Home() {
             </Link>
           </div>
           <p className={s.heroNote}>No card needed for the free plan. Premium by mobile money or card.</p>
+          <div className={s.heroLive}>
+            <NextCheck />
+            <a className={s.brokerLink} href="#broker">
+              No trading account? Open one free <ArrowRight size={14} aria-hidden />
+            </a>
+          </div>
         </div>
         <div className={s.stage}>
           <div className={s.field} aria-hidden />
@@ -42,6 +49,11 @@ export default function Home() {
           <SmsCard x={lead} className={s.sms} />
         </div>
       </section>
+
+      {/* ---------- Open a trading account ---------- */}
+      <div className={`wrap ${s.brokerWrap}`}>
+        <BrokerBand id="broker" />
+      </div>
 
       {/* ---------- What a signal tells you ---------- */}
       <section id="signals" className={`wrap ${s.section}`}>
@@ -202,6 +214,18 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ---------- Size a trade ---------- */}
+      <section className={`wrap ${s.section}`} aria-labelledby="size-h">
+        <div className={s.sectionHead}>
+          <h2 id="size-h">Size it before you place it.</h2>
+          <p className="lede">
+            Pick a signal, enter your balance and how much you&rsquo;ll risk. You get the trade size that keeps a stop-out
+            within that limit. The same calculator sits next to every signal in your dashboard.
+          </p>
+        </div>
+        <SizeDemo />
+      </section>
+
       {/* ---------- Plans ---------- */}
       <section className={`wrap ${s.section}`}>
         <div className={s.plans}>
@@ -239,23 +263,6 @@ export default function Home() {
               </Link>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* ---------- Broker ---------- */}
-      <section className={`wrap ${s.section}`}>
-        <div className={s.broker}>
-          <div>
-            <h2>Need a trading account first?</h2>
-            <p className="lede">
-              Signals are placed at your own broker. We recommend Exness: free to open, with a demo account to practise
-              on before you trade real money.
-            </p>
-            <p className={s.disclose}>Auralis AI may earn a commission if you open an account through this link.</p>
-          </div>
-          <a className="btn btn-secondary btn-lg" href="https://one.exnessonelink.com/a/vm3i9ej567" target="_blank" rel="noopener sponsored">
-            Open an Exness account <ExternalLink size={16} aria-hidden />
-          </a>
         </div>
       </section>
 

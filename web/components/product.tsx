@@ -1,7 +1,7 @@
 'use client';
 
 import { Bell, History, LayoutGrid, Settings } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { price } from '@/lib/format';
 import s from './product.module.css';
 
@@ -49,9 +49,40 @@ export function SmsCard({ x, className = '' }: { x: ShownSignal; className?: str
 /** A working miniature of the dashboard: pick a signal on the left, read it on the right. */
 export function DashboardPreview({ className = '' }: { className?: string }) {
   const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(true);
+  const ref = useRef<HTMLDivElement>(null);
   const x = EXAMPLES[i]!;
+
+  // Until the visitor takes over, the window walks through the signals by itself, only while it is on screen.
+  useEffect(() => {
+    const el = ref.current;
+    if (!auto || !el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let seen = true;
+    const io = new IntersectionObserver(([e]) => (seen = Boolean(e?.isIntersecting)));
+    io.observe(el);
+    const id = setInterval(() => {
+      if (seen && !document.hidden) setI(n => (n + 1) % EXAMPLES.length);
+    }, 3200);
+    return () => {
+      clearInterval(id);
+      io.disconnect();
+    };
+  }, [auto]);
+
+  const pick = (n: number) => {
+    setAuto(false);
+    setI(n);
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const n = (i + (e.key === 'ArrowDown' ? 1 : EXAMPLES.length - 1)) % EXAMPLES.length;
+    pick(n);
+    ref.current?.querySelectorAll<HTMLButtonElement>('[data-row]')[n]?.focus();
+  };
+
   return (
-    <div className={`${s.window} ${className}`}>
+    <div ref={ref} className={`${s.window} ${className}`} onPointerEnter={() => setAuto(false)}>
       <div className={s.chrome} aria-hidden>
         <span />
         <span />
@@ -87,9 +118,11 @@ export function DashboardPreview({ className = '' }: { className?: string }) {
                   type="button"
                   className={s.row}
                   aria-pressed={n === i}
-                  onMouseEnter={() => setI(n)}
-                  onFocus={() => setI(n)}
-                  onClick={() => setI(n)}
+                  data-row
+                  onMouseEnter={() => pick(n)}
+                  onFocus={() => pick(n)}
+                  onClick={() => pick(n)}
+                  onKeyDown={keys}
                 >
                   <span className={`dir dir-${e.direction}`}>{e.direction}</span>
                   <span className={s.rowPair}>{e.pair}</span>
@@ -100,7 +133,7 @@ export function DashboardPreview({ className = '' }: { className?: string }) {
             ))}
           </ul>
         </div>
-        <div className={s.detail} aria-live="polite">
+        <div key={x.pair} className={`${s.detail} ${s.swap}`} aria-live="polite">
           <div className={s.detailHead}>
             <span className={`dir dir-${x.direction}`}>{x.direction}</span>
             <strong>{x.pair}</strong>

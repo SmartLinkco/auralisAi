@@ -595,3 +595,191 @@
     gap: 0;
   }
 }
+
+/* ---------- Live line under the greeting ---------- */
+.nextCheck {
+  margin-top: var(--s-3);
+}
+
+/* ---------- Broker card ---------- */
+.broker {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-5);
+  padding: var(--s-5) var(--s-6);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(60% 140% at 100% 0%, rgba(125, 92, 240, 0.4), transparent 70%),
+    #0d1330;
+  color: #f2f4fb;
+}
+
+[data-theme='dark'] .broker {
+  background:
+    radial-gradient(60% 140% at 100% 0%, rgba(125, 92, 240, 0.4), transparent 70%),
+    #121a3f;
+}
+
+.brokerLogo {
+  width: 84px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.brokerText h2 {
+  color: #fff;
+  font-size: 1.125rem;
+  margin-bottom: 4px;
+}
+
+.brokerText p {
+  margin: 0;
+  color: #c9cee3;
+  font-size: 0.9375rem;
+}
+
+.brokerNote {
+  color: #a9b0cc;
+  font-size: 0.8125rem;
+}
+
+.brokerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding-right: var(--s-6);
+}
+
+.brokerActions :global(.btn-ghost) {
+  color: #e6e9f5;
+}
+
+.brokerActions :global(.btn-ghost:hover) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.brokerClose {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: #c9cee3;
+}
+
+/* ---------- Signal actions and sizing ---------- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.sizer {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.sizer summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sizer summary::-webkit-details-marker {
+  display: none;
+}
+
+.sizer summary::after {
+  content: '';
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  background: var(--chevron) center / 16px no-repeat;
+  transition: transform 180ms var(--ease-out);
+}
+
+.sizer[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.sizer > div {
+  padding: 0 16px 16px;
+}
+
+/* ---------- History filters ---------- */
+.historyWrap {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-weight: 560;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.chips button[aria-checked='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.pairPick select {
+  min-height: 36px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  width: auto;
+}
+
+.filterSum {
+  margin: 0 0 0 auto;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.noRows {
+  padding: var(--s-5);
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .broker {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+    padding: var(--s-5);
+  }
+
+  .brokerActions {
+    padding-right: 0;
+  }
+
+  .filterSum {
+    margin-left: 0;
+    width: 100%;
+  }
+}

@@ -35,6 +35,33 @@
   max-width: 34rem;
 }
 
+.heroLive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-5);
+}
+
+.brokerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: #e6c800;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.brokerWrap {
+  position: relative;
+  z-index: 2;
+  margin-top: clamp(48px, 6vw, 72px);
+}
+
 .heroNote {
   margin-top: var(--s-3);
   font-size: 0.875rem;
@@ -434,29 +461,6 @@
 }
 
 /* Broker */
-.broker {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-7);
-  padding: clamp(28px, 4vw, 48px);
-  border-radius: var(--r-xl);
-  background: var(--surface-2);
-}
-
-.broker h2 {
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
-}
-
-.broker :global(.lede) {
-  margin-top: var(--s-3);
-}
-
-.disclose {
-  margin-top: var(--s-3);
-  font-size: 0.8125rem;
-  color: var(--ink-3);
-}
 
 /* Close */
 .close {
@@ -485,11 +489,6 @@
   .channel + .channel {
     padding: var(--s-5) 0;
     border-left: 0;
-  }
-
-  .broker {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 

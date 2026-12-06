@@ -1,10 +1,11 @@
 'use client';
 
-import { ArrowRight, History, LayoutGrid, LogOut, Settings, Lightbulb } from 'lucide-react';
+import { ArrowRight, Calculator, History, LayoutGrid, LogOut, Settings, Lightbulb, X } from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
 import { Dialog, PaymentMethod, Spinner } from '@/components/dialog';
+import { CopyLevels, ExnessButton, NextCheck, SizeCalc } from '@/components/interactive';
 import { api, startCheckout, type Billing, type Me, type PayMethod, type Signal } from '@/lib/api';
 import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, validPhone } from '@/lib/format';
 import { logout, storeMe, useMe } from '@/lib/session';
@@ -46,6 +47,37 @@ export default function DashboardPage() {
     if (state === 'in') void loadSignals();
   }, [state, loadSignals]);
 
+  // Signals arrive at five past the hour: refresh every few minutes while the dashboard is on screen.
+  useEffect(() => {
+    if (state !== 'in') return;
+    const id = setInterval(() => {
+      if (!document.hidden) void loadSignals();
+    }, 4 * 60_000);
+    const back = () => {
+      if (!document.hidden) void loadSignals();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [state, loadSignals]);
+
+  // Tell the member when a refresh brings a signal they haven't seen.
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!signals) return;
+    const ids = signals.filter(x => x.type === 'signal').map(x => x.id);
+    if (seen.current) {
+      const fresh = signals.find(x => x.type === 'signal' && !seen.current!.has(x.id));
+      if (fresh) {
+        toast(`New signal: ${fresh.direction ?? ''} ${fresh.pair ?? ''}`.trim() + '.');
+        setSelected(fresh.id);
+      }
+    }
+    seen.current = new Set(ids);
+  }, [signals, toast]);
+
   // Arriving from pricing (?upgrade=annual) or back from Paystack (?payment=processing).
   useEffect(() => {
     if (state !== 'in' || !me) return;
@@ -86,6 +118,7 @@ export default function DashboardPage() {
   const closed = trades.filter(x => x.result);
   const tips = (signals ?? []).filter(x => x.type === 'tip');
   const current = open.find(x => x.id === selected) ?? open[0] ?? null;
+  const usdJpy = trades.find(x => x.pair === 'USD/JPY')?.entry ?? undefined;
 
   if (!me) {
     return (
@@ -158,6 +191,7 @@ export default function DashboardPage() {
                   ? 'Closed signals, with results recorded from real prices.'
                   : 'Your account, notifications and plan.'}
             </p>
+            {tab === 'signals' ? <NextCheck className={s.nextCheck} /> : null}
           </div>
         </header>
 
@@ -178,6 +212,7 @@ export default function DashboardPage() {
             onRetry={loadSignals}
             onSelect={setSelected}
             onUpgrade={() => setUpgradeOpen(true)}
+            usdJpy={usdJpy}
           />
         ) : null}
         {tab === 'history' ? <HistoryTab closed={closed} loading={signals === null && !signalsError} error={signalsError} premium={premium} /> : null}
@@ -236,11 +271,13 @@ function SignalsTab(p: {
   onRetry: () => void;
   onSelect: (id: string) => void;
   onUpgrade: () => void;
+  usdJpy?: number;
 }) {
   if (p.loading) return <Skeleton />;
   if (p.error) return <ErrorState text={p.error} onRetry={p.onRetry} />;
   return (
     <div className={s.signalsGrid}>
+      <BrokerCard />
       <section className={s.panel} aria-labelledby="open-h">
         <div className={s.panelHead}>
           <h2 id="open-h">Open signals</h2>
@@ -281,7 +318,7 @@ function SignalsTab(p: {
       </section>
 
       <section className={s.panel} aria-live="polite" aria-label="Signal detail">
-        {p.current ? <SignalDetail x={p.current} /> : <div className={s.empty}><p className="muted">Select a signal to see its levels.</p></div>}
+        {p.current ? <SignalDetail key={p.current.id} x={p.current} usdJpy={p.usdJpy} /> : <div className={s.empty}><p className="muted">Select a signal to see its levels.</p></div>}
       </section>
 
       {p.tips.length ? (
@@ -305,7 +342,53 @@ function SignalsTab(p: {
   );
 }
 
-function SignalDetail({ x }: { x: Signal }) {
+/** Until the member says they have one: where to open a trading account. */
+function BrokerCard() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    try {
+      setShow(localStorage.getItem('hasBroker') !== '1');
+    } catch {
+      setShow(true);
+    }
+  }, []);
+  if (!show) return null;
+  const done = () => {
+    try {
+      localStorage.setItem('hasBroker', '1');
+    } catch {
+      /* private mode */
+    }
+    setShow(false);
+  };
+  return (
+    <section className={s.broker} aria-labelledby="broker-h">
+      <img src="/exness.jpg" alt="" width={84} height={52} className={s.brokerLogo} />
+      <div className={s.brokerText}>
+        <h2 id="broker-h">Open your trading account</h2>
+        <p>
+          You place each signal at your own broker. We recommend Exness: free to open, with a demo account to practise on.{' '}
+          <span className={s.brokerNote}>We may earn a commission through this link.</span>
+        </p>
+      </div>
+      <div className={s.brokerActions}>
+        <ExnessButton label="Create a free account" size="md" />
+        <button type="button" className="btn btn-ghost" onClick={done}>
+          I already have one
+        </button>
+      </div>
+      <button type="button" className={`icon-btn ${s.brokerClose}`} aria-label="Hide" onClick={done}>
+        <X size={16} aria-hidden />
+      </button>
+    </section>
+  );
+}
+
+function SignalDetail({ x, usdJpy }: { x: Signal; usdJpy?: number }) {
+  const lv =
+    x.pair && x.direction && x.entry !== null && x.stopLoss !== null && x.takeProfit !== null
+      ? { pair: x.pair, direction: x.direction, entry: x.entry, stopLoss: x.stopLoss, takeProfit: x.takeProfit }
+      : null;
   return (
     <div className={s.detail}>
       <div className={s.detailHead}>
@@ -349,6 +432,20 @@ function SignalDetail({ x }: { x: Signal }) {
           <p>{x.insight}</p>
         </div>
       ) : null}
+      {lv ? (
+        <>
+          <div className={s.actions}>
+            <ExnessButton label="Place it at Exness" size="md" />
+            <CopyLevels x={lv} />
+          </div>
+          <details className={s.sizer}>
+            <summary>
+              <Calculator size={16} aria-hidden /> Size this trade
+            </summary>
+            <SizeCalc x={lv} usdJpyHint={usdJpy} compact />
+          </details>
+        </>
+      ) : null}
       <p className={s.risk}>
         Not financial advice. Size the trade so the stop loss costs no more than you can afford to lose.{' '}
         <Link href="/how-to-trade">How to place this trade</Link>
@@ -374,7 +471,49 @@ function HistoryTab({ closed, loading, error, premium }: { closed: Signal[]; loa
         </p>
       </div>
     );
+  return <HistoryTable closed={closed} />;
+}
+
+const RESULTS = [
+  ['all', 'All'],
+  ['tp_hit', 'Take profit'],
+  ['sl_hit', 'Stop loss'],
+  ['expired', 'Expired']
+] as const;
+
+function HistoryTable({ closed }: { closed: Signal[] }) {
+  const [pair, setPair] = useState('all');
+  const [result, setResult] = useState<(typeof RESULTS)[number][0]>('all');
+  const pairs = useMemo(() => [...new Set(closed.map(x => x.pair))].sort(), [closed]);
+  const rows = closed.filter(x => (pair === 'all' || x.pair === pair) && (result === 'all' || x.result === result));
+  const pips = rows.reduce((t, x) => t + (x.pips ?? 0), 0);
   return (
+    <div className={s.historyWrap}>
+      <div className={s.filters}>
+        <div className={s.chips} role="radiogroup" aria-label="Result">
+          {RESULTS.map(([k, label]) => (
+            <button key={k} type="button" role="radio" aria-checked={result === k} onClick={() => setResult(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className={s.pairPick}>
+          <span className="sr-only">Pair</span>
+          <select className="input" value={pair} onChange={e => setPair(e.target.value)}>
+            <option value="all">All pairs</option>
+            {pairs.map(p => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <p className={s.filterSum} aria-live="polite">
+          <span className="num">{rows.length}</span> {rows.length === 1 ? 'signal' : 'signals'} ·{' '}
+          <span className={`num ${pips > 0 ? s.tp : pips < 0 ? s.sl : ''}`}>
+            {pips > 0 ? '+' : ''}
+            {Math.round(pips * 10) / 10} pips
+          </span>
+        </p>
+      </div>
     <div className={`${s.panel} ${s.tableWrap}`}>
       <table className={s.table}>
         <caption className="sr-only">Closed signals</caption>
@@ -390,7 +529,7 @@ function HistoryTab({ closed, loading, error, premium }: { closed: Signal[]; loa
           </tr>
         </thead>
         <tbody>
-          {closed.map(x => (
+          {rows.map(x => (
             <tr key={x.id}>
               <td className="muted">{dateTime(x.timestamp)}</td>
               <td>
@@ -409,6 +548,8 @@ function HistoryTab({ closed, loading, error, premium }: { closed: Signal[]; loa
           ))}
         </tbody>
       </table>
+      {!rows.length ? <p className={`muted ${s.noRows}`}>No closed signals match these filters.</p> : null}
+    </div>
     </div>
   );
 }

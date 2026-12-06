@@ -44,6 +44,28 @@ await db.insert(schema.signals).values([
   }
 ]);
 
+// A few closed signals on earlier days, so History and its filters have something to show.
+const DAY = 24 * 3600e3;
+const past = [
+  { pair: 'GBP/USD', direction: 'BUY', entry: '1.27415', stopLoss: '1.2718', takeProfit: '1.2799', result: 'tp_hit', exit: '1.2799', pips: '57.5', days: 1 },
+  { pair: 'USD/JPY', direction: 'SELL', entry: '151.842', stopLoss: '152.21', takeProfit: '150.93', result: 'sl_hit', exit: '152.21', pips: '-36.8', days: 2 },
+  { pair: 'AUD/USD', direction: 'BUY', entry: '0.65872', stopLoss: '0.6569', takeProfit: '0.6633', result: 'tp_hit', exit: '0.6633', pips: '45.8', days: 3 },
+  { pair: 'EUR/USD', direction: 'SELL', entry: '1.0845', stopLoss: '1.0871', takeProfit: '1.0791', result: 'expired', exit: '1.0832', pips: '13', days: 8 }
+] as const;
+for (const p of past) {
+  const at = new Date(Date.now() - p.days * DAY);
+  const [row] = await db
+    .insert(schema.signals)
+    .values({
+      type: 'signal', pair: p.pair, direction: p.direction, entry: p.entry, stopLoss: p.stopLoss, takeProfit: p.takeProfit,
+      confidence: 88, insight: 'Development sample.', generator: 'dev', status: p.result === 'expired' ? 'expired' : 'closed', createdAt: at
+    })
+    .returning({ id: schema.signals.id });
+  await db.insert(schema.signalOutcomes).values({
+    signalId: row!.id, result: p.result, exitPrice: p.exit, pips: p.pips, closedAt: new Date(at.getTime() + 6 * 3600e3)
+  });
+}
+
 let app: ReturnType<typeof createApp>;
 const paystack: Paystack = {
   secretKey: PAYSTACK_SECRET,

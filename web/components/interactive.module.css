@@ -1,0 +1,366 @@
+/* ---------- Next check ---------- */
+.next {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.dotOpen,
+.dotClosed {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--buy);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--buy) 45%, transparent);
+  animation: beat 2.4s var(--ease-out) infinite;
+}
+
+.dotClosed {
+  background: var(--ink-3);
+  animation: none;
+}
+
+.sep {
+  color: var(--ink-3);
+}
+
+@keyframes beat {
+  70% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--buy) 0%, transparent);
+  }
+}
+
+/* ---------- Size calculator ---------- */
+.calc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-6);
+}
+
+.calcCompact {
+  grid-template-columns: 1fr;
+  gap: var(--s-4);
+}
+
+.inputs {
+  display: grid;
+  align-content: start;
+  gap: var(--s-4);
+}
+
+.risk {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.risk legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.seg label {
+  position: relative;
+  cursor: pointer;
+}
+
+.seg input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.seg span {
+  display: block;
+  padding: 8px 18px;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 560;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+  transition:
+    background 160ms var(--ease-out),
+    color 160ms var(--ease-out);
+}
+
+.seg input:checked + span {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.seg input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.out {
+  display: grid;
+  align-content: start;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.lots {
+  display: grid;
+  gap: 2px;
+}
+
+.lots span {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.lots strong {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.facts dt {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 560;
+}
+
+.loss {
+  color: var(--sell);
+}
+
+.gain {
+  color: var(--buy);
+}
+
+.small {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+/* ---------- Exness ---------- */
+.exnessBtn {
+  background: #ffde00;
+  color: #0d1330;
+  border-color: #ffde00;
+  font-weight: 650;
+}
+
+.exnessBtn:hover {
+  background: #ffe633;
+  border-color: #ffe633;
+  color: #0d1330;
+}
+
+.band {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(60% 90% at 100% 0%, rgba(125, 92, 240, 0.45), transparent 70%),
+    radial-gradient(50% 80% at 0% 100%, rgba(51, 201, 239, 0.3), transparent 70%),
+    #0d1330;
+  color: #f2f4fb;
+}
+
+[data-theme='dark'] .band {
+  background:
+    radial-gradient(60% 90% at 100% 0%, rgba(125, 92, 240, 0.45), transparent 70%),
+    radial-gradient(50% 80% at 0% 100%, rgba(51, 201, 239, 0.3), transparent 70%),
+    #121a3f;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.28;
+  mix-blend-mode: screen;
+}
+
+.bandInner {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-4);
+  max-width: 50rem;
+  margin-inline: auto;
+  padding: clamp(48px, 7vw, 96px) var(--gutter);
+  text-align: center;
+}
+
+.logo {
+  width: 120px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.bandInner h2 {
+  color: #fff;
+  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  max-width: 18ch;
+}
+
+.bandInner > p {
+  color: #c9cee3;
+  font-size: 1.125rem;
+  max-width: 38em;
+}
+
+.steps {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-3) var(--s-6);
+  color: #e6e9f5;
+  font-weight: 560;
+}
+
+.steps li {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.steps .num,
+.steps span {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.8125rem;
+}
+
+.bandCtas {
+  margin-top: var(--s-3);
+}
+
+.bandCtas a {
+  font-size: 1.0625rem;
+  padding-inline: 32px;
+  min-height: 56px;
+}
+
+.bandInner > .disclose {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #a9b0cc;
+}
+
+@media (max-width: 760px) {
+  .calc {
+    grid-template-columns: 1fr;
+  }
+
+  .band {
+    border-radius: 0;
+  }
+
+  .steps {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dotOpen {
+    animation: none;
+  }
+}
+
+/* ---------- Home calculator ---------- */
+.demo {
+  display: grid;
+  gap: var(--s-5);
+  padding: clamp(20px, 3vw, 32px);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+
+.pick button:hover {
+  border-color: var(--ink-3);
+}
+
+.pick button[aria-checked='true'] {
+  border-color: var(--ink);
+  background: var(--surface-2);
+}
+
+.example {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}

@@ -346,3 +346,21 @@
     display: none;
   }
 }
+
+/* The detail panel eases in when the selected signal changes. */
+.swap {
+  animation: swap 360ms var(--ease-out);
+}
+
+@keyframes swap {
+  from {
+    opacity: 0.35;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swap {
+    animation: none;
+  }
+}
