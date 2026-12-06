@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { createApp } from '../../src/app';
 import type { CheckoutRequest, Paystack } from '../../src/billing/paystack';
+import { PLANS } from '../../src/billing/plans';
 import * as schema from '../../src/db/schema';
 import type { Db, Deps } from '../../src/deps';
 import type { Mail, Mailer } from '../../src/services/mailer';
@@ -41,9 +42,14 @@ export function createTestApp(db: Db) {
   };
   const checkouts: CheckoutRequest[] = [];
   const disabled: Array<{ code: string; token: string }> = [];
+  const planAmounts: Record<string, { amountMinor: number; currency: string }> = {
+    PLN_monthly_test: { amountMinor: PLANS.monthly.amountMinor, currency: 'GHS' },
+    PLN_annual_test: { amountMinor: PLANS.annual.amountMinor, currency: 'GHS' }
+  };
   const paystack: Paystack & { failDisable: boolean } = {
     secretKey: PAYSTACK_TEST_SECRET,
     planCodes: { monthly: 'PLN_monthly_test', annual: 'PLN_annual_test' },
+    planAmount: async code => planAmounts[code]!,
     failDisable: false,
     async initialize(req) {
       checkouts.push(req);
@@ -89,6 +95,7 @@ export function createTestApp(db: Db) {
     checkouts,
     disabled,
     alerts,
+    planAmounts,
     paystack,
     call,
     /** POST a Paystack webhook signed like Paystack does (or with a given signature). */

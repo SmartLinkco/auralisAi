@@ -1,5 +1,5 @@
 import type { PGlite } from '@electric-sql/pglite';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '../../src/db/schema';
 import type { Db } from '../../src/deps';
 import { createTestApp, createTestDb, sessionCookie, TABLES } from './helpers';
@@ -35,7 +35,7 @@ const charge = (over: Partial<{ reference: string; amount: number; currency: str
     id: 1,
     reference: over.reference ?? 'AUR_ref_1',
     status: over.status ?? 'success',
-    amount: over.amount ?? 12_000,
+    amount: over.amount ?? 29_900,
     currency: over.currency ?? 'GHS',
     paid_at: '2026-12-05T12:00:00Z',
     customer: { email: 'kwame@example.com' },
@@ -48,6 +48,19 @@ const currentSub = async () =>
   (await db.select().from(schema.subscriptions)).find(s => s.status === 'active' || s.status === 'cancelled');
 
 describe('checkout', () => {
+  it('blocks checkout and alerts if the Paystack plan still charges an old price', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cookie = await login();
+    t.planAmounts.PLN_monthly_test = { amountMinor: 12_000, currency: 'GHS' };
+    const res = await t.call('/billing/checkout', { body: { billing: 'monthly' }, cookie });
+    expect(res.status).toBe(503);
+    expect(t.checkouts).toHaveLength(0);
+    expect(t.alerts[0]).toMatchObject({ kind: 'paystack_plan_mismatch', summary: expect.stringMatching(/GHS 120, site price is GHS 299/) });
+    t.planAmounts.PLN_monthly_test = { amountMinor: 29_900, currency: 'GHS' };
+    expect((await t.call('/billing/checkout', { body: { billing: 'monthly' }, cookie })).status).toBe(200);
+    vi.restoreAllMocks();
+  });
+
   it('requires login', async () => {
     expect((await t.call('/billing/checkout', { body: { billing: 'monthly' } })).status).toBe(401);
   });
@@ -60,7 +73,7 @@ describe('checkout', () => {
     expect(body.authorizationUrl).toContain(body.reference);
     expect(t.checkouts[0]).toMatchObject({
       email: 'kwame@example.com',
-      amountMinor: 115_200,
+      amountMinor: 287_040,
       currency: 'GHS',
       metadata: { userId, billing: 'annual' },
       planCode: 'PLN_annual_test',
@@ -90,11 +103,11 @@ describe('paystack webhook', () => {
     expect(me.plan).toBe('premium');
     expect(new Date(me.subscription!.expiresAt).getTime() - t.deps.now().getTime()).toBe(30 * DAY);
     const [payment] = await db.select().from(schema.payments);
-    expect(payment).toMatchObject({ reference: 'AUR_ref_1', amountMinor: 12_000, currency: 'GHS', userId });
+    expect(payment).toMatchObject({ reference: 'AUR_ref_1', amountMinor: 29_900, currency: 'GHS', userId });
   });
 
   it('grants 365 days for an annual payment', async () => {
-    await t.webhook(charge({ billing: 'annual', amount: 115_200 }));
+    await t.webhook(charge({ billing: 'annual', amount: 287_040 }));
     const sub = await currentSub();
     expect(sub!.expiresAt!.getTime() - t.deps.now().getTime()).toBe(365 * DAY);
   });
@@ -143,7 +156,7 @@ describe('paystack webhook', () => {
   });
 
   it('records but does not reward an underpayment', async () => {
-    const res = await t.webhook(charge({ billing: 'annual', amount: 12_000 }));
+    const res = await t.webhook(charge({ billing: 'annual', amount: 29_900 }));
     expect(await res.json()).toMatchObject({ applied: false });
     expect(await currentSub()).toBeUndefined();
     expect(await db.select().from(schema.payments)).toHaveLength(1);
@@ -184,7 +197,7 @@ describe('paystack webhook', () => {
 const renewal = (reference: string, over: { email?: string; plan?: string; amount?: number } = {}) => ({
   event: 'charge.success',
   data: {
-    id: 7, reference, status: 'success', amount: over.amount ?? 12_000, currency: 'GHS',
+    id: 7, reference, status: 'success', amount: over.amount ?? 29_900, currency: 'GHS',
     paid_at: '2026-12-05T12:00:00Z', metadata: '',
     plan: { plan_code: over.plan ?? 'PLN_monthly_test' },
     customer: { email: over.email ?? 'KWAME@example.com' }
@@ -225,7 +238,7 @@ describe('recurring subscriptions', () => {
   });
 
   it('stops at an underpaid renewal', async () => {
-    await t.webhook(renewal('R9', { plan: 'PLN_annual_test', amount: 12_000 }));
+    await t.webhook(renewal('R9', { plan: 'PLN_annual_test', amount: 29_900 }));
     expect(await currentSub()).toBeUndefined();
   });
 

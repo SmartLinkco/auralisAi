@@ -55,7 +55,7 @@ describe('users', () => {
 describe('payments', () => {
   it('rejects a replayed payment reference', async () => {
     const user = await makeUser();
-    const row = { userId: user.id, reference: 'REF_1', amountMinor: 12000, currency: 'GHS', status: 'success' as const };
+    const row = { userId: user.id, reference: 'REF_1', amountMinor: 29900, currency: 'GHS', status: 'success' as const };
     await db.insert(schema.payments).values(row);
     await rejectsWith(db.insert(schema.payments).values(row), 'payments_provider_reference_uq');
   });
@@ -169,7 +169,7 @@ describe('deleting a user', () => {
     const user = await makeUser();
     await db.insert(schema.sessions).values({ userId: user.id, tokenHash: 't', expiresAt: future() });
     await db.insert(schema.payments).values({
-      userId: user.id, reference: 'REF_9', amountMinor: 12000, currency: 'GHS', status: 'success'
+      userId: user.id, reference: 'REF_9', amountMinor: 29900, currency: 'GHS', status: 'success'
     });
     await db.delete(schema.users);
     expect(await db.select().from(schema.sessions)).toHaveLength(0);

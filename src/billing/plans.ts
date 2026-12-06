@@ -1,7 +1,11 @@
-/** Premium prices in pesewas (GHS minor units). Same as the live site: GH₵120/month, GH₵1,152/year. */
+/**
+ * Premium prices in pesewas (GHS minor units). Owner decision 2026-12-06: GH₵299/month; annual
+ * keeps the 20% discount, GH₵2,870.40/year. Paystack plans must charge the same amounts
+ * (scripts/paystack-plans.ts creates them; checkout refuses a plan whose amount differs).
+ */
 export const PLANS = {
-  monthly: { amountMinor: 12_000, days: 30 },
-  annual: { amountMinor: 115_200, days: 365 }
+  monthly: { amountMinor: 29_900, days: 30 },
+  annual: { amountMinor: 287_040, days: 365 }
 } as const;
 
 export type Billing = keyof typeof PLANS;

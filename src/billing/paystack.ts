@@ -27,6 +27,8 @@ export interface Paystack {
   initialize(req: CheckoutRequest): Promise<{ authorizationUrl: string; reference: string }>;
   /** Stop a subscription renewing (the paid period still runs to its end). */
   disableSubscription(code: string, emailToken: string): Promise<void>;
+  /** What a plan charges, to catch plan codes left over from an old price */
+  planAmount?(code: string): Promise<{ amountMinor: number; currency: string }>;
 }
 
 async function paystackApi<T>(secretKey: string, method: string, path: string, body?: unknown): Promise<T> {
@@ -64,6 +66,10 @@ export function paystackClient(secretKey: string, planCodes: Paystack['planCodes
     },
     async disableSubscription(code, emailToken) {
       await paystackApi(secretKey, 'POST', '/subscription/disable', { code, token: emailToken });
+    },
+    async planAmount(code) {
+      const p = await paystackApi<{ amount: number; currency: string }>(secretKey, 'GET', `/plan/${encodeURIComponent(code)}`);
+      return { amountMinor: Number(p.amount), currency: p.currency };
     }
   };
 }

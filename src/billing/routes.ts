@@ -94,6 +94,7 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
 
   // ---------- checkout and cancel ----------
 
+  const checkedPlans = new Set<string>();
   app.post('/billing/checkout', requireSession, async c => {
     if (!paystack.secretKey) return c.json({ ok: false, error: 'billing_unavailable' }, 503);
     const user = c.get('user');
@@ -108,6 +109,24 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
     const current = await currentSubscription(user.id);
     if (current?.status === 'active' && current.paystackSubscriptionCode && current.expiresAt && current.expiresAt > deps.now()) {
       return c.json({ ok: false, error: 'already_subscribed', expiresAt: current.expiresAt }, 409);
+    }
+
+    // A plan code from an old price would charge the old amount, which applyPayment then
+    // refuses as too low: the customer would pay and get nothing. Checked once per plan code.
+    const planCode = paystack.planCodes[billing];
+    if (planCode && paystack.planAmount && !checkedPlans.has(planCode)) {
+      try {
+        const p = await paystack.planAmount(planCode);
+        if (p.amountMinor !== PLANS[billing].amountMinor || p.currency !== CURRENCY) {
+          log('error', 'paystack plan price mismatch', { billing, planCode, plan: p, expected: PLANS[billing].amountMinor });
+          await deps.alert('paystack_plan_mismatch', `Paystack ${billing} plan charges ${p.currency} ${p.amountMinor / 100}, site price is ${CURRENCY} ${PLANS[billing].amountMinor / 100}: checkout is blocked`, { billing, planCode });
+          return c.json({ ok: false, error: 'billing_unavailable' }, 503);
+        }
+        checkedPlans.add(planCode);
+      } catch (err) {
+        log('error', 'paystack plan lookup failed', { planCode, err });
+        return c.json({ ok: false, error: 'payment_provider_error' }, 502);
+      }
     }
 
     const reference = `AUR_${randomUUID()}`;
