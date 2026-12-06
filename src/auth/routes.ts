@@ -12,24 +12,20 @@
  * cooldown, 5 codes per email per hour, locked after 5 wrong attempts. Codes are stored as HMACs
  * and session tokens as SHA-256 hashes; neither is ever stored in the clear.
  */
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
-import { auditLog, otpCodes, sessions, subscriptions, users } from '../db/schema.js';
+import { auditLog, sessions, subscriptions, users } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { loginCodeEmail, welcomeEmail } from '../emails/templates.js';
-import { hmacHex, randomCode, randomToken, safeEqualHex, sha256Hex } from '../lib/crypto.js';
-import { log } from '../lib/observe.js';
+import { randomToken, sha256Hex } from '../lib/crypto.js';
 import { normalizePhone } from '../services/sms.js';
-import type { Mail } from '../services/mailer.js';
+import { CODE_MINUTES, emailCodes } from './codes.js';
 
 export const SESSION_COOKIE = 'auralis_session';
 const SESSION_DAYS = 30;
-const CODE_MINUTES = 10;
-const RESEND_COOLDOWN_S = 60;
-const MAX_ATTEMPTS = 5;
 
 type SessionUser = { id: string; email: string; name: string; sessionId: string };
 export type AuthEnv = { Variables: { user: SessionUser } };
@@ -43,60 +39,25 @@ const signupSchema = z.object({
 });
 const verifySchema = z.object({ email: emailSchema, code: z.string().trim().regex(/^\d{6}$/) });
 
-const clientIp = (c: Context) =>
+export const clientIp = (c: Context) =>
   c.req.header('x-real-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
 
-async function readJson<T>(c: Context, schema: z.ZodType<T>): Promise<T | null> {
+export async function readJson<T>(c: Context, schema: z.ZodType<T>): Promise<T | null> {
   const body = await c.req.json().catch(() => null);
   const parsed = schema.safeParse(body);
   return parsed.success ? parsed.data : null;
 }
 
 export function authRoutes(deps: Deps) {
-  const { db, mailer, limiter, secret } = deps;
+  const { db, limiter } = deps;
   const app = new Hono<AuthEnv>();
-  const codeHash = (userId: string, code: string) => hmacHex(secret, `${userId}:${code}`);
+  const codes = emailCodes(deps);
+  const issueCode = (userId: string, makeMail: Parameters<typeof codes.issue>[2]) => codes.issue(userId, 'login', makeMail);
 
   const tooMany = (c: Context, retryAfter: number) => {
     c.header('Retry-After', String(retryAfter));
     return c.json({ ok: false, error: 'rate_limited', retryAfter }, 429);
   };
-
-  /** Issues a fresh code (newest only, 60 s cooldown) and emails it. */
-  async function issueCode(userId: string, makeMail: (code: string) => Mail) {
-    const now = deps.now();
-    const [latest] = await db
-      .select({ createdAt: otpCodes.createdAt })
-      .from(otpCodes)
-      .where(eq(otpCodes.userId, userId))
-      .orderBy(desc(otpCodes.createdAt))
-      .limit(1);
-    if (latest && now.getTime() - latest.createdAt.getTime() < RESEND_COOLDOWN_S * 1000) return 'cooldown';
-
-    const code = randomCode();
-    await db
-      .update(otpCodes)
-      .set({ status: 'superseded' })
-      .where(and(eq(otpCodes.userId, userId), eq(otpCodes.status, 'pending')));
-    const [row] = await db
-      .insert(otpCodes)
-      .values({ userId, codeHash: codeHash(userId, code), createdAt: now, expiresAt: new Date(now.getTime() + CODE_MINUTES * 60_000) })
-      .onConflictDoNothing() // a parallel request already issued one
-      .returning({ id: otpCodes.id });
-    if (!row) return 'race';
-
-    try {
-      await mailer.send(makeMail(code));
-      return 'sent';
-    } catch (err) {
-      log('error', 'login code email failed', { err });
-      await deps.alert('login_email_failed', 'Login code emails are failing: users cannot log in', {
-        error: err instanceof Error ? err.message : String(err)
-      });
-      await db.update(otpCodes).set({ status: 'superseded' }).where(eq(otpCodes.id, row.id));
-      return 'email_failed';
-    }
-  }
 
   app.post('/auth/request-code', async c => {
     const input = await readJson(c, requestSchema);
@@ -182,37 +143,16 @@ export function authRoutes(deps: Deps) {
       .limit(1);
     if (!user) return invalid;
 
-    const [otp] = await db
-      .select()
-      .from(otpCodes)
-      .where(and(eq(otpCodes.userId, user.id), eq(otpCodes.status, 'pending')))
-      .limit(1);
-    if (!otp) return invalid;
-    if (otp.expiresAt <= now) return c.json({ ok: false, error: 'code_expired' }, 400);
-
-    if (!safeEqualHex(otp.codeHash, codeHash(user.id, input.code))) {
-      // Atomic: concurrent wrong guesses can't exceed the attempt limit.
-      const [after] = await db
-        .update(otpCodes)
-        .set({
-          attempts: sql`${otpCodes.attempts} + 1`,
-          status: sql`case when ${otpCodes.attempts} + 1 >= ${MAX_ATTEMPTS} then 'locked'::otp_status else ${otpCodes.status} end`
-        })
-        .where(and(eq(otpCodes.id, otp.id), eq(otpCodes.status, 'pending')))
-        .returning({ attempts: otpCodes.attempts, status: otpCodes.status });
-      if (!after || after.status === 'locked') {
+    const checked = await codes.check(user.id, 'login', input.code);
+    if (!checked.ok) {
+      if (checked.error === 'code_locked') {
         return c.json({ ok: false, error: 'code_locked', message: 'Too many wrong attempts. Request a new code.' }, 400);
       }
-      return c.json({ ok: false, error: 'invalid_code', attemptsLeft: MAX_ATTEMPTS - after.attempts }, 400);
+      if (checked.error === 'code_expired') return c.json({ ok: false, error: 'code_expired' }, 400);
+      return checked.attemptsLeft !== undefined
+        ? c.json({ ok: false, error: 'invalid_code', attemptsLeft: checked.attemptsLeft }, 400)
+        : invalid;
     }
-
-    // Single use, even if two correct requests race.
-    const [used] = await db
-      .update(otpCodes)
-      .set({ status: 'used' })
-      .where(and(eq(otpCodes.id, otp.id), eq(otpCodes.status, 'pending')))
-      .returning({ id: otpCodes.id });
-    if (!used) return invalid;
 
     const token = randomToken();
     const expiresAt = new Date(now.getTime() + SESSION_DAYS * 864e5);

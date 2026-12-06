@@ -36,6 +36,13 @@
       "when": 1796574807607,
       "tag": "0004_user_signal_sms",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796599650545,
+      "tag": "0005_admin_back_office",
+      "breakpoints": true
     }
   ]
 }

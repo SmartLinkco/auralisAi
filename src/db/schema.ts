@@ -11,6 +11,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   bigserial,
   boolean,
   check,
@@ -37,6 +38,8 @@ export const planKind = pgEnum('plan_kind', ['free', 'premium']);
 export const billingPeriod = pgEnum('billing_period', ['monthly', 'annual']);
 export const subscriptionStatus = pgEnum('subscription_status', ['active', 'cancelled', 'expired']);
 export const otpStatus = pgEnum('otp_status', ['pending', 'used', 'superseded', 'locked']);
+export const adminRole = pgEnum('admin_role', ['owner', 'support', 'analyst', 'finance', 'viewer']);
+export const adminStatus = pgEnum('admin_status', ['invited', 'active', 'disabled']);
 export const paymentStatus = pgEnum('payment_status', ['success', 'failed', 'refunded']);
 export const signalType = pgEnum('signal_type', ['signal', 'tip']);
 export const signalDirection = pgEnum('signal_direction', ['BUY', 'SELL']);
@@ -238,6 +241,64 @@ export const signalDeliveries = pgTable(
   t => [primaryKey({ columns: [t.signalId, t.userId, t.channel] })]
 );
 
+// ---------- admin back office (P5) ----------
+
+/**
+ * Admins are member accounts with a role. An admin logs in with an email code, then a code from an
+ * authenticator app; the app's secret is stored encrypted and recovery codes only as hashes.
+ */
+export const admins = pgTable(
+  'admins',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: adminRole('role').notNull(),
+    status: adminStatus('status').notNull().default('invited'),
+    /** AES-GCM sealed TOTP secret; set when enrolment starts, trusted once totpEnabledAt is set */
+    totpSecretEnc: text('totp_secret_enc'),
+    totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+    /** last TOTP time step accepted: each code works once */
+    totpLastStep: bigint('totp_last_step', { mode: 'number' }),
+    /** sha256 of each unused recovery code */
+    recoveryHashes: jsonb('recovery_hashes').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    failedTotp: integer('failed_totp').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    invitedBy: uuid('invited_by'),
+    lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  t => [check('admins_failed_totp_range', sql`${t.failedTotp} between 0 and 10`)]
+);
+
+/**
+ * Admin sessions, separate from member sessions. A session is "pending" (email code passed, waiting
+ * for the authenticator code) until mfaAt is set. stepUpAt marks a fresh authenticator code for
+ * sensitive actions.
+ */
+export const adminSessions = pgTable(
+  'admin_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    adminId: uuid('admin_id')
+      .notNull()
+      .references(() => admins.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    mfaAt: timestamp('mfa_at', { withTimezone: true }),
+    stepUpAt: timestamp('step_up_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    userAgent: text('user_agent'),
+    ip: text('ip')
+  },
+  t => [index('admin_sessions_admin_idx').on(t.adminId)]
+);
+
 // ---------- operations ----------
 
 export const auditLog = pgTable(
@@ -245,11 +306,13 @@ export const auditLog = pgTable(
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
     actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** set when an admin did it (P5-03) */
+    actorAdminId: uuid('actor_admin_id').references(() => admins.id, { onDelete: 'set null' }),
     action: text('action').notNull(),
     details: jsonb('details'),
     createdAt: createdAt()
   },
-  t => [index('audit_log_created_idx').on(t.createdAt)]
+  t => [index('audit_log_created_idx').on(t.createdAt), index('audit_log_admin_idx').on(t.actorAdminId)]
 );
 
 /** Phase 3 public /v1 API keys. Only a hash is stored; `prefix` identifies the key in the UI. */

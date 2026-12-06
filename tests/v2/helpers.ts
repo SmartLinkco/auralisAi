@@ -13,7 +13,7 @@ import { memoryLimiter } from '../../src/services/rateLimit.js';
 export const PAYSTACK_TEST_SECRET = 'sk_test_fake_for_tests';
 
 export const TABLES =
-  'users, sessions, otp_codes, subscriptions, payments, webhook_events, signals, signal_outcomes, signal_deliveries, audit_log, api_keys';
+  'users, sessions, otp_codes, subscriptions, payments, webhook_events, signals, signal_outcomes, signal_deliveries, audit_log, api_keys, admins, admin_sessions';
 
 /** One migrated in-process Postgres per test file. */
 export async function createTestDb() {
@@ -76,13 +76,14 @@ export function createTestApp(db: Db) {
   };
   const app = createApp(deps);
 
-  const call = (path: string, init: { method?: string; body?: unknown; cookie?: string; ip?: string } = {}) =>
+  const call = (path: string, init: { method?: string; body?: unknown; cookie?: string; ip?: string; origin?: string } = {}) =>
     app.request(`/api/v2${path}`, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       headers: {
         'Content-Type': 'application/json',
         'x-real-ip': init.ip ?? '203.0.113.7',
-        ...(init.cookie ? { Cookie: init.cookie } : {})
+        ...(init.cookie ? { Cookie: init.cookie } : {}),
+        ...(init.origin ? { Origin: init.origin } : {})
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body)
     });
@@ -119,3 +120,6 @@ export function createTestApp(db: Db) {
 
 /** "auralis_session=…" from a response, for sending back as a Cookie header. */
 export const sessionCookie = (res: Response) => res.headers.get('set-cookie')?.match(/auralis_session=[^;]+/)?.[0];
+
+/** "auralis_admin=…" from a response. */
+export const adminCookie = (res: Response) => res.headers.get('set-cookie')?.match(/auralis_admin=[^;]+/)?.[0];

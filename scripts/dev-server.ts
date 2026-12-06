@@ -32,6 +32,23 @@ const PAYSTACK_SECRET = 'sk_test_local_dev_server';
 const client = new PGlite();
 const db = drizzle(client, { schema });
 await migrate(db, { migrationsFolder: './drizzle' });
+// A local Owner for /admin: log in as owner@auralis.local (the codes print here).
+{
+  const [owner] = await db.insert(schema.users).values({ email: 'owner@auralis.local', name: 'Local Owner' }).returning();
+  await db.insert(schema.subscriptions).values({ userId: owner!.id, plan: 'free' });
+  await db.insert(schema.admins).values({ userId: owner!.id, role: 'owner' });
+  await db.insert(schema.payments).values(
+    Array.from({ length: 9 }, (_, i) => ({
+      userId: owner!.id,
+      reference: `dev_${i}`,
+      amountMinor: i % 3 ? 29900 : 287040,
+      currency: 'GHS',
+      status: 'success' as const,
+      paidAt: new Date(Date.now() - i * 3.1 * 864e5)
+    }))
+  );
+}
+
 await db.insert(schema.signals).values([
   {
     type: 'tip', title: 'Understanding Support & Resistance Zones',

@@ -102,6 +102,53 @@ export function loginCodeEmail(to: string, code: string, minutes: number): Mail 
   };
 }
 
+/** Admin login (P5-02): kept apart from the member code so the subject makes the stakes plain. */
+export function adminCodeEmail(to: string, code: string, minutes: number): Mail {
+  return {
+    to,
+    subject: `${code} is your Auralis AI admin code`,
+    text:
+      `Your Auralis AI admin login code is ${code}\n\nIt expires in ${minutes} minutes. You will also need your authenticator app.\n\n` +
+      `If you didn't try to log in to the admin, someone may know your email password: change it and tell the owner.`,
+    html: layout({
+      preheader: `Admin login code ${code}`,
+      body:
+        h1('Admin login code') +
+        p('Enter this code on the Auralis AI admin login page. You will then need a code from your authenticator app.') +
+        codeBlock(code, minutes) +
+        p("If you didn't try to log in to the admin, someone may know your email password: change it and tell the owner.", C.ink2)
+    })
+  };
+}
+
+const ROLE_NAMES: Record<string, string> = {
+  owner: 'Owner',
+  support: 'Support',
+  analyst: 'Signals analyst',
+  finance: 'Finance',
+  viewer: 'Read-only viewer'
+};
+
+export function adminInviteEmail(to: string, name: string, role: string, loginUrl: string): Mail {
+  const hi = name ? `Hi ${name},` : 'Hi,';
+  const roleName = ROLE_NAMES[role] ?? role;
+  return {
+    to,
+    subject: `You've been added to the Auralis AI admin as ${roleName}`,
+    text:
+      `${hi}\n\nYou now have ${roleName} access to the Auralis AI admin. Log in at ${loginUrl} with this email. ` +
+      `The first time, you'll set up an authenticator app (Google Authenticator, Microsoft Authenticator or 1Password) and save 10 recovery codes.`,
+    html: layout({
+      preheader: `${roleName} access to the Auralis AI admin`,
+      body:
+        h1('You have admin access') +
+        p(`${esc(hi)} you now have <strong>${esc(roleName)}</strong> access to the Auralis AI admin.`) +
+        p("Log in with this email. The first time, you'll set up an authenticator app (Google Authenticator, Microsoft Authenticator or 1Password) and save 10 recovery codes.") +
+        button(loginUrl, 'Open the admin')
+    })
+  };
+}
+
 export function welcomeEmail(to: string, name: string, code: string, minutes: number): Mail {
   const hi = name ? `Hi ${name},` : 'Hi,';
   return {
