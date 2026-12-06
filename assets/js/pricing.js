@@ -2,7 +2,7 @@
  * Auralis AI - Pricing Page JavaScript
  *
  * Free: create the account, then log in with the emailed code.
- * Premium: same, then Paystack checkout. Premium is granted by the server only when Paystack's
+ * Premium: same, then Paystack checkout (mobile money: one payment; card: renews). Premium is granted by the server only when Paystack's
  * signed webhook confirms the payment; this page never decides it.
  */
 
@@ -138,9 +138,11 @@ function handlePremiumPlan() {
         ✓ Full signal history
       </p>
     </div>
-    <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-4); text-align: center;">
-      Secure payment via Paystack • Renews ${selectedBilling === 'annual' ? 'yearly' : 'monthly'} • Cancel anytime in your dashboard
+    ${paymentMethodChoice('payMethod', selectedBilling)}
+    <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-3); text-align: center;">
+      Secure payment via Paystack
     </p>`;
+  const chosenMethod = () => document.querySelector('input[name="payMethod"]:checked')?.value || 'mobile_money';
 
   // Logged in: straight to payment.
   if (Auth.isAuthenticated()) {
@@ -149,7 +151,7 @@ function handlePremiumPlan() {
       content: summary,
       confirmText: 'Pay with Paystack',
       closeOnConfirm: false,
-      onConfirm: () => startCheckout(selectedBilling)
+      onConfirm: () => startCheckout(selectedBilling, chosenMethod())
     });
     return;
   }
@@ -164,7 +166,7 @@ function handlePremiumPlan() {
     `,
     confirmText: 'Continue',
     closeOnConfirm: false,
-    onConfirm: () => signupAndContinue('premium', { phoneRequired: true, next: `premium-${selectedBilling}` })
+    onConfirm: () => signupAndContinue('premium', { phoneRequired: true, next: `premium-${selectedBilling}-${chosenMethod()}` })
   });
 }
 

@@ -165,7 +165,9 @@ function updateUserDisplay(user) {
   // Show upgrade button for free users
   const upgradeButton = document.getElementById('upgradeButton');
   if (upgradeButton) {
-    upgradeButton.style.display = plan === 'free' ? 'inline-block' : 'none';
+    const canExtend = plan === 'premium' && user.subscription && !user.subscription.renews;
+    upgradeButton.style.display = plan === 'free' || canExtend ? 'inline-block' : 'none';
+    upgradeButton.textContent = canExtend ? 'Extend Premium' : 'Upgrade to Premium';
   }
 
   // Premium users: cancel option, or the end date if already cancelled
@@ -173,7 +175,15 @@ function updateUserDisplay(user) {
   if (cancelSubSection && plan === 'premium') {
     cancelSubSection.style.display = 'block';
     const sub = user.subscription;
-    if (sub && sub.status === 'cancelled') {
+    if (sub && sub.status === 'active' && !sub.renews) {
+      const until = sub.expiresAt ? new Date(sub.expiresAt).toLocaleDateString() : 'the end of your period';
+      cancelSubSection.innerHTML = `
+        <p style="color: var(--text-secondary); margin-bottom: var(--space-4);">
+          Your Premium runs until ${escapeHTML(until)} and won't renew automatically.
+          <a href="#" onclick="upgradeToPremium(); return false;" style="color: var(--primary); font-weight: 600;">Extend Premium</a>
+        </p>
+      `;
+    } else if (sub && sub.status === 'cancelled') {
       const until = sub.expiresAt ? new Date(sub.expiresAt).toLocaleDateString() : 'the end of your billing period';
       cancelSubSection.innerHTML = `
         <p style="color: var(--text-secondary); margin-bottom: var(--space-4);">
@@ -429,13 +439,15 @@ function upgradeToPremium() {
     toast.error('Please log in to upgrade');
     return;
   }
-  if (user.plan === 'premium') {
-    toast.info('You are already on the Premium plan!');
+  const sub = user.subscription;
+  if (user.plan === 'premium' && sub && sub.renews) {
+    toast.info('Your Premium renews automatically. Nothing to do!');
     return;
   }
+  const extending = user.plan === 'premium'; // a mobile money period: pay again to add time
 
   new Modal({
-    title: '🚀 Upgrade to Premium',
+    title: extending ? 'Extend Premium' : '🚀 Upgrade to Premium',
     content: `
       <div style="padding: var(--space-2);">
         <label style="display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: 12px; margin-bottom: var(--space-3); cursor: pointer;">
@@ -446,13 +458,15 @@ function upgradeToPremium() {
           <span><input type="radio" name="upgradeBilling" value="annual"> Annual <span class="badge badge-premium" style="font-size: var(--text-xs);">SAVE 20%</span></span>
           <strong>GHS ${formatGHS(CONFIG.premiumAnnualGHS)}/year</strong>
         </label>
+        ${extending ? `<p style="color: var(--text-secondary);">The new period is added to the Premium time you have left.</p>` : `
         <ul style="margin: 0 0 var(--space-4); padding-left: var(--space-5); color: var(--text-secondary); line-height: 1.8;">
           <li>Every signal and tip, as soon as it's found</li>
           <li>SMS alerts for trade signals</li>
           <li>Full signal history</li>
-        </ul>
-        <p style="margin: 0; font-size: var(--text-sm); color: var(--text-muted); text-align: center;">
-          Secure payment on Paystack. Renews automatically; cancel anytime here.
+        </ul>`}
+        ${paymentMethodChoice('upgradeMethod', 'monthly')}
+        <p style="margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--text-muted); text-align: center;">
+          Secure payment on Paystack.
         </p>
       </div>
     `,
@@ -461,7 +475,8 @@ function upgradeToPremium() {
     closeOnConfirm: false,
     onConfirm: () => {
       const choice = document.querySelector('input[name="upgradeBilling"]:checked');
-      startCheckout(choice ? choice.value : 'monthly');
+      const method = document.querySelector('input[name="upgradeMethod"]:checked');
+      startCheckout(choice ? choice.value : 'monthly', method ? method.value : 'mobile_money');
     }
   });
 }

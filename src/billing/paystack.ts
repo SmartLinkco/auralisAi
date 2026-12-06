@@ -16,6 +16,8 @@ export interface CheckoutRequest {
   metadata: Record<string, string>;
   /** Paystack plan code: makes the payment a recurring subscription */
   planCode?: string;
+  /** Payment methods offered on Paystack's page, e.g. ['card'] or ['mobile_money'] */
+  channels?: string[];
   callbackUrl?: string;
 }
 
@@ -58,6 +60,7 @@ export function paystackClient(secretKey: string, planCodes: Paystack['planCodes
           reference: req.reference,
           metadata: req.metadata,
           ...(req.planCode ? { plan: req.planCode } : {}),
+          ...(req.channels?.length ? { channels: req.channels } : {}),
           ...(req.callbackUrl ? { callback_url: req.callbackUrl } : {})
         }
       );

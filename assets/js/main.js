@@ -313,8 +313,9 @@ const API = {
   },
 
   /** Starts a Paystack checkout; on success the caller sends the browser to authorizationUrl. */
-  checkout(billing) {
-    return this.call('/billing/checkout', { method: 'POST', body: { billing } });
+  /** method: 'card' (renews automatically) or 'mobile_money' (one payment, no renewal) */
+  checkout(billing, method = 'card') {
+    return this.call('/billing/checkout', { method: 'POST', body: { billing, method } });
   },
 
   cancelSubscription() {
@@ -341,11 +342,31 @@ function formatGHS(amount) {
 }
 
 /**
+ * Payment choice shown before checkout. Paystack can only re-charge cards, so card renews
+ * automatically and mobile money is one payment for the period.
+ */
+function paymentMethodChoice(name, billing) {
+  const period = billing === 'annual' ? '365 days' : '30 days';
+  const row = (value, title, hint, checked) => `
+    <label style="display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: 12px; margin-bottom: var(--space-2); cursor: pointer;">
+      <input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''} style="margin-top: 4px;">
+      <span><strong style="color: var(--text-primary);">${title}</strong><br>
+      <span style="font-size: var(--text-sm); color: var(--text-secondary);">${hint}</span></span>
+    </label>`;
+  return `
+    <div style="margin-top: var(--space-4);">
+      <div class="form-label" style="margin-bottom: var(--space-2);">Pay with</div>
+      ${row('mobile_money', 'Mobile money', `One payment for ${period}. Doesn't renew; pay again to extend.`, true)}
+      ${row('card', 'Card', 'Renews automatically. Cancel anytime in your dashboard.', false)}
+    </div>`;
+}
+
+/**
  * Sends a logged-in user to Paystack for Premium ('monthly' | 'annual'). Paystack returns them to
  * the dashboard, which waits for the payment to be confirmed by Paystack's webhook.
  */
-async function startCheckout(billing) {
-  const r = await API.checkout(billing === 'annual' ? 'annual' : 'monthly');
+async function startCheckout(billing, method = 'card') {
+  const r = await API.checkout(billing === 'annual' ? 'annual' : 'monthly', method === 'mobile_money' ? 'mobile_money' : 'card');
   if (r.success && r.authorizationUrl) {
     window.location.href = r.authorizationUrl;
     return true;

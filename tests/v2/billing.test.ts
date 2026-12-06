@@ -48,6 +48,38 @@ const currentSub = async () =>
   (await db.select().from(schema.subscriptions)).find(s => s.status === 'active' || s.status === 'cancelled');
 
 describe('checkout', () => {
+  it('card renews through the Paystack plan; mobile money is one payment with no plan', async () => {
+    const cookie = await login();
+    const card = await (await t.call('/billing/checkout', { body: { billing: 'monthly', method: 'card' }, cookie })).json();
+    expect(card).toMatchObject({ ok: true, recurring: true });
+    expect(t.checkouts.at(-1)).toMatchObject({ planCode: 'PLN_monthly_test', channels: ['card'], amountMinor: 29_900 });
+
+    const momo = await (await t.call('/billing/checkout', { body: { billing: 'annual', method: 'mobile_money' }, cookie })).json();
+    expect(momo).toMatchObject({ ok: true, recurring: false });
+    expect(t.checkouts.at(-1)).toMatchObject({ channels: ['mobile_money'], amountMinor: 287_040, metadata: { billing: 'annual', method: 'mobile_money' } });
+    expect(t.checkouts.at(-1)!.planCode).toBeUndefined();
+
+    // no method given: card, as before
+    await t.call('/billing/checkout', { body: { billing: 'monthly' }, cookie });
+    expect(t.checkouts.at(-1)).toMatchObject({ planCode: 'PLN_monthly_test', channels: ['card'] });
+    expect((await t.call('/billing/checkout', { body: { billing: 'monthly', method: 'bitcoin' }, cookie })).status).toBe(400);
+  });
+
+  it('a stale card plan price does not block mobile money', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cookie = await login();
+    t.planAmounts.PLN_monthly_test = { amountMinor: 12_000, currency: 'GHS' };
+    expect((await t.call('/billing/checkout', { body: { billing: 'monthly', method: 'mobile_money' }, cookie })).status).toBe(200);
+    vi.restoreAllMocks();
+  });
+
+  it('a mobile money payment gives Premium that /me shows as not renewing', async () => {
+    const cookie = await login();
+    await t.webhook(charge({ billing: 'monthly', reference: 'AUR_momo_1' }));
+    const me = (await (await t.call('/me', { cookie })).json()) as { plan: string; subscription: { renews: boolean } };
+    expect(me).toMatchObject({ plan: 'premium', subscription: { renews: false } });
+  });
+
   it('blocks checkout and alerts if the Paystack plan still charges an old price', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const cookie = await login();

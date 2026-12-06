@@ -30,7 +30,14 @@ import { applyPayment } from './applyPayment.js';
 import { validPaystackSignature } from './paystack.js';
 import { CURRENCY, isBilling, PLANS, type Billing } from './plans.js';
 
-const checkoutSchema = z.object({ billing: z.enum(['monthly', 'annual']) });
+/**
+ * method 'card': Paystack plan, renews automatically (Paystack can only re-charge cards).
+ * method 'mobile_money': one payment for the period, no renewal (owner decision 2026-12-06).
+ */
+const checkoutSchema = z.object({
+  billing: z.enum(['monthly', 'annual']),
+  method: z.enum(['card', 'mobile_money']).default('card')
+});
 
 type PaystackData = {
   id?: number;
@@ -103,7 +110,7 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
 
     const parsed = checkoutSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ ok: false, error: 'invalid_plan' }, 400);
-    const { billing } = parsed.data;
+    const { billing, method } = parsed.data;
 
     // A second recurring subscription would charge the user twice.
     const current = await currentSubscription(user.id);
@@ -113,7 +120,7 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
 
     // A plan code from an old price would charge the old amount, which applyPayment then
     // refuses as too low: the customer would pay and get nothing. Checked once per plan code.
-    const planCode = paystack.planCodes[billing];
+    const planCode = method === 'card' ? paystack.planCodes[billing] : undefined;
     if (planCode && paystack.planAmount && !checkedPlans.has(planCode)) {
       try {
         const p = await paystack.planAmount(planCode);
@@ -136,11 +143,12 @@ export function billingRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
         amountMinor: PLANS[billing].amountMinor,
         currency: CURRENCY,
         reference,
-        metadata: { userId: user.id, billing },
-        planCode: paystack.planCodes[billing],
+        metadata: { userId: user.id, billing, method },
+        planCode,
+        channels: [method],
         callbackUrl: deps.appUrl ? `${deps.appUrl}/dashboard.html?payment=processing` : undefined
       });
-      return c.json({ ok: true, reference, authorizationUrl, recurring: Boolean(paystack.planCodes[billing]) });
+      return c.json({ ok: true, reference, authorizationUrl, recurring: Boolean(planCode) });
     } catch (err) {
       log('error', 'paystack checkout failed', { userId: user.id, err });
       await deps.alert('paystack_checkout', 'Paystack checkout is failing: users cannot pay', {

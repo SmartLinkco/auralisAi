@@ -288,7 +288,14 @@ export function authRoutes(deps: Deps) {
       user: { id, email, name, ...prefs },
       plan: premium ? 'premium' : 'free',
       subscription: sub
-        ? { plan: sub.plan, billing: sub.billing, status: sub.status, expiresAt: sub.expiresAt }
+        ? {
+            plan: sub.plan,
+            billing: sub.billing,
+            status: sub.status,
+            expiresAt: sub.expiresAt,
+            // card subscriptions renew until cancelled; mobile money payments don't renew
+            renews: sub.status === 'active' && Boolean(sub.paystackSubscriptionCode)
+          }
         : null
     });
   });

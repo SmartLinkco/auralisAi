@@ -251,9 +251,11 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
-      // ?next=premium-monthly|premium-annual: continue to payment after logging in
-      const nextBilling = (params.get('next') || '').match(/^premium-(monthly|annual)$/)?.[1] || null;
-      const afterLogin = () => (nextBilling ? startCheckout(nextBilling) : (window.location.href = 'dashboard.html'));
+      // ?next=premium-<monthly|annual>[-<card|mobile_money>]: continue to payment after logging in
+      const nextMatch = (params.get('next') || '').match(/^premium-(monthly|annual)(?:-(card|mobile_money))?$/);
+      const nextBilling = nextMatch ? nextMatch[1] : null;
+      const nextMethod = nextMatch && nextMatch[2] ? nextMatch[2] : 'mobile_money';
+      const afterLogin = () => (nextBilling ? startCheckout(nextBilling, nextMethod) : (window.location.href = 'dashboard.html'));
 
       // Check if already logged in
       if (Auth.isAuthenticated()) {
