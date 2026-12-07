@@ -846,6 +846,8 @@
 }
 
 .smsPreview p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   padding: 12px 14px;
   border-radius: 16px 16px 16px 4px;
   background: var(--surface-2);

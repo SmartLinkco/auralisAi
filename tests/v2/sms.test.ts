@@ -75,11 +75,17 @@ describe('normalizePhone', () => {
 });
 
 describe('signalSms', () => {
-  it('fits one 160-character plain segment with levels, a warning and the dashboard', () => {
-    const s = signalSms({ pair: 'EUR/JPY', direction: 'SELL', entry: '174.07600', stopLoss: '174.16000', takeProfit: '173.46700', confidence: 92 }, 'https://auralis.thetradinghouracademy.live');
-    expect(s).toBe('Auralis SELL EUR/JPY @174.076 SL 174.16 TP 173.467 Conf 92%. Not advice; trade at your own risk. auralis.thetradinghouracademy.live/dashboard');
+  it('one item per line, prices at the pair precision, a full https link, within one 160-character plain segment', () => {
+    const s = signalSms({ pair: 'USD/JPY', direction: 'BUY', entry: '160.35', stopLoss: '160.117', takeProfit: '161.3', confidence: 80 }, 'https://auralis.thetradinghouracademy.live');
+    expect(s).toBe(
+      ['BUY USD/JPY', 'Entry 160.350', 'SL 160.117', 'TP 161.300', 'Confidence 80%', 'Not advice. Trade at your own risk.', 'https://auralis.thetradinghouracademy.live/dashboard'].join('\n')
+    );
     expect(s.length).toBeLessThanOrEqual(160);
-    expect(s).toMatch(/^[\x20-\x7e]+$/);
+    expect(s).toMatch(/^[\x20-\x7e\n]+$/);
+    expect(s).not.toMatch(/Auralis /);
+    expect(signalSms({ pair: 'EUR/USD', direction: 'SELL', entry: '1.1', stopLoss: '1.103', takeProfit: '1.094', confidence: null }, 'auralis.test/')).toBe(
+      ['SELL EUR/USD', 'Entry 1.10000', 'SL 1.10300', 'TP 1.09400', 'Not advice. Trade at your own risk.', 'https://auralis.test/dashboard'].join('\n')
+    );
   });
   it('drops the link rather than run over 160 characters', () => {
     const s = signalSms({ pair: 'XAU/USD', direction: 'BUY', entry: '2650.12345', stopLoss: '2640.12345', takeProfit: '2690.12345', confidence: 95 }, 'https://a-very-long-subdomain.thetradinghouracademy.live');

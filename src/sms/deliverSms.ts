@@ -21,9 +21,15 @@ export interface SmsDeliveryResult {
   error?: string;
 }
 
-const fmt = (v: string | null) => (v === null ? '' : String(Number(v)));
+/** Prices at the pair's usual precision: gold 2 places, JPY pairs 3, others 5. */
+const fmt = (pair: string | null, v: string | null) =>
+  v === null ? '' : Number(v).toFixed(pair?.includes('XAU') ? 2 : pair?.includes('JPY') ? 3 : 5);
 
-/** One SMS segment (160 characters, plain ASCII so it is not sent as costlier Unicode). */
+/**
+ * One SMS segment (160 characters, plain GSM text so it is not sent as costlier Unicode), one item
+ * per line. The sender ID already says Auralis, so the text doesn't. If a long price or address
+ * would run over, the warning is shortened first, then the link is dropped; the levels always stay.
+ */
 export function signalSms(
   s: {
     pair: string | null;
@@ -35,12 +41,21 @@ export function signalSms(
   },
   appUrl?: string
 ) {
-  const core =
-    `Auralis ${s.direction} ${s.pair} @${fmt(s.entry)} SL ${fmt(s.stopLoss)} TP ${fmt(s.takeProfit)}` +
-    (s.confidence === null ? '' : ` Conf ${s.confidence}%`) +
-    '. Not advice; trade at your own risk.';
-  const site = appUrl ? ` ${appUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}/dashboard` : '';
-  return (core + site).length <= 160 ? core + site : core.slice(0, 160);
+  const levels = [
+    `${s.direction} ${s.pair}`,
+    `Entry ${fmt(s.pair, s.entry)}`,
+    `SL ${fmt(s.pair, s.stopLoss)}`,
+    `TP ${fmt(s.pair, s.takeProfit)}`,
+    ...(s.confidence === null ? [] : [`Confidence ${s.confidence}%`])
+  ];
+  const link = appUrl ? `https://${appUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}/dashboard` : null;
+  const options = [
+    [...levels, 'Not advice. Trade at your own risk.', link],
+    [...levels, 'Not advice; own risk.', link],
+    [...levels, 'Not advice. Trade at your own risk.'],
+    [...levels, 'Not advice.']
+  ].map(lines => lines.filter(Boolean).join('\n'));
+  return options.find(t => t.length <= 160) ?? options.at(-1)!.slice(0, 160);
 }
 
 export async function deliverSignalSms(deps: Deps, signalId: string): Promise<SmsDeliveryResult> {

@@ -63,7 +63,7 @@ describe('preview', () => {
     expect(res.status).toBe(200);
     const r = (await res.json()) as { email: { subject: string; html: string }; sms: string; audience: Record<string, number>; check: { riskReward: string } };
     expect(r.email.subject).toMatch(/EUR\/USD/);
-    expect(r.sms).toMatch(/^Auralis BUY EUR\/USD @1.1002 SL 1.098 TP 1.105 Conf 80%/);
+    expect(r.sms).toMatch(/^BUY EUR\/USD\nEntry 1.10020\nSL 1.09800\nTP 1.10500\nConfidence 80%\n/);
     expect(r.sms.length).toBeLessThanOrEqual(160);
     // the analyst has a Free member account too
     expect(r.audience).toMatchObject({ emailPremium: 1, emailFree: 2, sms: 1 });
