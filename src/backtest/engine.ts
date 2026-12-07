@@ -169,6 +169,7 @@ export interface Trade extends Proposal {
 export function simulate(rule: Rule, data: Record<string, Series>, opts: { from: Date; to: Date; gapHours: number }) {
   const trades: Trade[] = [];
   let last = -Infinity;
+  if (opts.from.getTime() % H) throw new Error('simulate: from must be on a whole hour');
   for (let t = opts.from.getTime(); t <= opts.to.getTime(); t += H) {
     const now = new Date(t);
     if (isForexClosed(now)) continue; // the live run finds no fresh prices

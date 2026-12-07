@@ -26,7 +26,8 @@ const D = 864e5;
 // whole UTC days, so the cache file names stay stable within a day
 const today = new Date(Math.floor(Date.now() / D) * D);
 const to = new Date(today.getTime() - 7 * D); // a week back: signals near the end can still close
-const from = new Date(to.getTime() - months * 30.44 * D);
+// whole days: the replay steps through hours that must line up with the candles
+const from = new Date(to.getTime() - Math.round(months * 30.44) * D);
 const fetchFrom = new Date(from.getTime() - 170 * D); // warm-up: 50-day average + 60-day momentum
 
 const key = process.env.TWELVE_DATA_API_KEY;
