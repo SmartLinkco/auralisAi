@@ -337,3 +337,59 @@ export const apiKeys = pgTable('api_keys', {
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
   revokedAt: timestamp('revoked_at', { withTimezone: true })
 });
+
+// ---------- Grok research bot (shadow) ----------
+
+export const shadowStatus = pgEnum('shadow_status', ['open', 'rejected', 'closed']);
+
+/**
+ * One report from the Grok Bot routine: its per-pair news analysis and what it proposed. Shadow
+ * only: nothing here is sent to members or shown outside the admin.
+ */
+export const grokReports = pgTable(
+  'grok_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** the bot's own generatedAt, if it gave one */
+    generatedAt: timestamp('generated_at', { withTimezone: true }),
+    /** [{pair, bias, conviction, events, reasons, sources}] as validated */
+    analysis: jsonb('analysis').notNull(),
+    proposed: integer('proposed').notNull(),
+    accepted: integer('accepted').notNull(),
+    createdAt: createdAt()
+  },
+  t => [index('grok_reports_created_idx').on(t.createdAt)]
+);
+
+/**
+ * Trades the Grok Bot proposed. Accepted ones are scored by the outcome tracker's own rules
+ * (decideOutcome) into result/pips; rejected ones keep the reason. Kept apart from `signals` so a
+ * shadow trade can never reach a member's history, email or SMS.
+ */
+export const shadowSignals = pgTable(
+  'shadow_signals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => grokReports.id, { onDelete: 'cascade' }),
+    source: text('source').notNull(), // 'grok_bot'
+    pair: text('pair').notNull(),
+    direction: signalDirection('direction').notNull(),
+    entry: numeric('entry', { precision: 18, scale: 8 }).notNull(),
+    stopLoss: numeric('stop_loss', { precision: 18, scale: 8 }).notNull(),
+    takeProfit: numeric('take_profit', { precision: 18, scale: 8 }).notNull(),
+    confidence: integer('confidence'),
+    reason: text('reason').notNull().default(''),
+    /** live price, distance, R:R at the time it was checked */
+    check: jsonb('check'),
+    status: shadowStatus('status').notNull(),
+    rejectReason: text('reject_reason'),
+    result: outcomeResult('result'),
+    exitPrice: numeric('exit_price', { precision: 18, scale: 8 }),
+    pips: numeric('pips', { precision: 12, scale: 1 }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    createdAt: createdAt()
+  },
+  t => [index('shadow_signals_created_idx').on(t.createdAt), index('shadow_signals_status_idx').on(t.status)]
+);

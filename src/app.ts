@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { log } from './lib/observe.js';
 import { accountRoutes } from './account/routes.js';
 import { adminAuth } from './admin/auth.js';
+import { adminGrokRoutes } from './admin/grok.js';
 import { manualRoutes } from './admin/manual.js';
 import { memberRoutes } from './admin/members.js';
 import { adminRoutes } from './admin/routes.js';
@@ -13,6 +14,7 @@ import { authRoutes } from './auth/routes.js';
 import { billingRoutes } from './billing/routes.js';
 import type { Deps } from './deps.js';
 import { unsubscribeRoutes } from './emails/unsubscribe.js';
+import { grokRoutes } from './integrations/mcp.js';
 import { signalRoutes } from './signals/routes.js';
 
 /**
@@ -74,6 +76,7 @@ export function createApp(deps: Deps) {
   app.route('/', accountRoutes(deps, auth.requireSession));
   app.route('/', unsubscribeRoutes(deps));
   app.route('/', signalRoutes(deps));
+  app.route('/', grokRoutes(deps));
   const admin = adminAuth(deps);
   app.route('/', admin.routes);
   app.route('/', adminRoutes(deps, admin));
@@ -81,6 +84,7 @@ export function createApp(deps: Deps) {
   app.route('/', adminSignalRoutes(deps, admin));
   app.route('/', manualRoutes(deps, admin));
   app.route('/', strategyRoutes(deps, admin));
+  app.route('/', adminGrokRoutes(deps, admin));
 
   app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
   app.onError(async (err, c) => {

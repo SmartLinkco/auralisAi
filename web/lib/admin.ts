@@ -177,6 +177,39 @@ export interface TrackRecord {
   byDirection: Array<RecordSummary & { key: string }>;
 }
 
+export interface GrokAnalysis {
+  pair: string;
+  bias: 'up' | 'down' | 'none';
+  conviction: number;
+  events?: Array<{ at?: string; name: string; impact?: 'low' | 'medium' | 'high' }>;
+  reasons?: string[];
+  sources?: Array<{ url: string; at?: string; title?: string }>;
+}
+export interface ShadowTrade {
+  id: string;
+  reportId: string;
+  pair: string;
+  direction: 'BUY' | 'SELL';
+  entry: number;
+  stopLoss: number;
+  takeProfit: number;
+  confidence: number | null;
+  reason: string;
+  status: 'open' | 'rejected' | 'closed';
+  rejectReason: string | null;
+  result: 'tp_hit' | 'sl_hit' | 'expired' | 'not_filled' | 'cancelled' | null;
+  pips: number | null;
+  createdAt: string;
+  closedAt: string | null;
+}
+export interface GrokState {
+  setup: { webhook: boolean; connector: boolean; schedule: boolean; endpoint: string };
+  totals: { open: number; closed: number; rejected: number };
+  triggers: Array<{ at: string; details: { outcome: 'started' | 'skipped' | 'failed'; reason?: string; stage?: string; status?: number; pairs?: number } }>;
+  reports: Array<{ id: string; createdAt: string; generatedAt: string | null; analysis: GrokAnalysis[]; proposed: number; accepted: number }>;
+  trades: ShadowTrade[];
+}
+
 const ADMIN_MESSAGES: Record<string, string> = {
   unchanged: 'Nothing changed.',
   duplicate: 'This was already sent.',
@@ -269,7 +302,8 @@ export const adminApi = {
   strategy: () => call<StrategyState>('/admin/strategy'),
   saveStrategy: (values: Omit<Strategy, 'version'>, reason: string) =>
     call<{ strategy: Strategy }>('/admin/strategy', { method: 'PUT', body: { ...values, reason } }),
-  trackRecord: (months: number, source: 'all' | 'pipeline' | 'manual') =>
+  grok: () => call<GrokState>('/admin/grok'),
+  trackRecord: (months: number, source: 'all' | 'pipeline' | 'manual' | 'grok') =>
     call<TrackRecord>(`/admin/track-record?months=${months}${source === 'all' ? '' : `&source=${source}`}`),
   resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' })
 };

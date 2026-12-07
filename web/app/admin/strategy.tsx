@@ -221,7 +221,7 @@ const signed = (v: number | null) => (v === null ? '—' : `${v > 0 ? '+' : ''}$
 
 export function TrackRecordView({ act }: { act: Act }) {
   const [months, setMonths] = useState(12);
-  const [source, setSource] = useState<'all' | 'pipeline' | 'manual'>('all');
+  const [source, setSource] = useState<'all' | 'pipeline' | 'manual' | 'grok'>('all');
   const [d, setD] = useState<TrackRecord | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -292,7 +292,7 @@ export function TrackRecordView({ act }: { act: Act }) {
           <h1>Track record</h1>
           <p>Closed signals only. Private to the admin: members and the public site don&rsquo;t see this.</p>
         </div>
-        <a className="btn btn-secondary" href={`/api/v2/admin/track-record.csv?months=${months}`} download>
+        <a className="btn btn-secondary" href={`/api/v2/admin/track-record.csv?months=${months}${source === 'grok' ? '&source=grok' : ''}`} download>
           <Download size={16} aria-hidden /> Download CSV
         </a>
       </div>
@@ -309,9 +309,9 @@ export function TrackRecordView({ act }: { act: Act }) {
           </select>
         </div>
         <div className={s.segmented} role="radiogroup" aria-label="Source">
-          {(['all', 'pipeline', 'manual'] as const).map(x => (
+          {(['all', 'pipeline', 'manual', 'grok'] as const).map(x => (
             <button key={x} type="button" role="radio" aria-checked={source === x} onClick={() => setSource(x)}>
-              {x === 'all' ? 'All' : x === 'pipeline' ? 'Hourly run' : 'Manual'}
+              {x === 'all' ? 'All sent' : x === 'pipeline' ? 'Hourly run' : x === 'manual' ? 'Manual' : 'Grok (shadow)'}
             </button>
           ))}
         </div>

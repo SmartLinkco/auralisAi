@@ -1,0 +1,292 @@
+/**
+ * Grok Bot research routine, in shadow.
+ *
+ *  1. triggerGrokBot (from /cron/grok, a QStash schedule): builds a market snapshot and POSTs it to
+ *     the routine's webhook trigger. The Bot answers 200 as soon as a run starts; results come
+ *     back separately.
+ *  2. The Bot researches X and the web, then calls the Auralis custom connector (mcp.ts):
+ *     get_market_snapshot to read prices, submit_report to deliver its analysis and trades.
+ *  3. submitReport checks each proposed trade with the same rules as a manual signal and stores it
+ *     in shadow_signals. The outcome tracker scores open ones like any signal.
+ *
+ * Nothing here sends anything to members. Going live is a later, separate decision (agreed rule:
+ * 40+ closed shadow trades over 8+ weeks, average above +0.15 R after costs, better than the
+ * current engine, and the owner's approval).
+ */
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { auditLog, grokReports, shadowSignals } from '../db/schema.js';
+import type { Deps } from '../deps.js';
+import { getSetting, setSetting } from '../lib/settings.js';
+import { RejectedSignal, validateTradeLevels } from '../signals/levels.js';
+import { isForexClosed, PAIRS } from '../signals/marketData.js';
+import { analysePair, qualifyingDirection, scoreSetup } from '../signals/smc.js';
+import { getStrategy } from '../signals/strategy.js';
+
+/** A snapshot is reused for this long: the Bot works within minutes of the trigger. */
+export const SNAPSHOT_MAX_AGE_MIN = 20;
+
+export interface PairSnapshot {
+  pair: string;
+  price: number;
+  priceTime: string;
+  h4Trend: string;
+  d1Trend: string;
+  /** premium / discount / equilibrium in the 20-day range, with the position 0-100 */
+  zone: string | null;
+  rangePosition: number | null;
+  recentLiquiditySweep: string | null;
+  bullishOrderBlocksNearPrice: number;
+  bearishOrderBlocksNearPrice: number;
+  /** the Auralis engine's own reading */
+  engineSetupScore: number;
+  engineDirection: 'BUY' | 'SELL' | null;
+  engineNote: string;
+}
+
+export interface Snapshot {
+  at: string;
+  marketOpen: boolean;
+  pairs: PairSnapshot[];
+  rules: { minRiskReward: number; maxEntryDistancePct: number; pairs: string[] };
+}
+
+/** Prices and the engine's analysis for the 8 pairs. Costs one Twelve Data credit per pair. */
+export async function buildSnapshot(deps: Deps): Promise<Snapshot> {
+  if (!deps.marketData) throw new Error('market data not configured');
+  const now = deps.now();
+  const strategy = await getStrategy(deps.db);
+  const candles = await deps.marketData.hourly(PAIRS);
+  const pairs: PairSnapshot[] = [];
+  for (const pair of PAIRS) {
+    const h1 = (candles[pair] ?? []).filter(c => !isForexClosed(c.time));
+    if (h1.length < 200) continue;
+    const a = analysePair(pair, h1);
+    const q = qualifyingDirection(a);
+    pairs.push({
+      pair,
+      price: a.price,
+      priceTime: a.asOf.toISOString(),
+      h4Trend: a.h4.trend,
+      d1Trend: a.d1.trend,
+      zone: a.pd?.zone ?? null,
+      rangePosition: a.pd?.position ?? null,
+      recentLiquiditySweep: a.liquidity.recentSweep,
+      bullishOrderBlocksNearPrice: a.orderBlocks.bullish.length,
+      bearishOrderBlocksNearPrice: a.orderBlocks.bearish.length,
+      engineSetupScore: scoreSetup(a),
+      engineDirection: q.direction,
+      engineNote: q.reason
+    });
+  }
+  const snap: Snapshot = {
+    at: now.toISOString(),
+    marketOpen: !isForexClosed(now),
+    pairs,
+    rules: { minRiskReward: strategy.minRiskReward, maxEntryDistancePct: strategy.maxEntryDistancePct, pairs: strategy.pairs }
+  };
+  await setSetting(deps.db, 'grok_snapshot', snap, null, now);
+  return snap;
+}
+
+/** The last snapshot if recent enough, else null. */
+export async function recentSnapshot(deps: Deps): Promise<Snapshot | null> {
+  const s = await getSetting<Snapshot | null>(deps.db, 'grok_snapshot', null);
+  if (!s) return null;
+  return deps.now().getTime() - new Date(s.at).getTime() <= SNAPSHOT_MAX_AGE_MIN * 60_000 ? s : null;
+}
+
+/** The live jobs use Twelve Data at :05 (signals) and :35 (tracker); the free plan allows 8 a minute. */
+export const liveJobMinute = (d: Date) => {
+  const m = d.getUTCMinutes();
+  return (m >= 3 && m <= 7) || (m >= 33 && m <= 37);
+};
+
+/* ---------- the report ---------- */
+
+const pair = z.enum(PAIRS);
+const shortText = (max: number) => z.string().trim().max(max);
+const url = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(v => /^https?:\/\//i.test(v), 'must be an http(s) link');
+
+export const reportSchema = z.object({
+  generatedAt: z.string().max(40).optional(),
+  analysis: z
+    .array(
+      z.object({
+        pair,
+        bias: z.enum(['up', 'down', 'none']),
+        conviction: z.number().min(0).max(100),
+        events: z
+          .array(z.object({ at: shortText(40).optional(), name: shortText(120), impact: z.enum(['low', 'medium', 'high']).optional() }))
+          .max(10)
+          .default([]),
+        reasons: z.array(shortText(300)).max(8).default([]),
+        sources: z.array(z.object({ url, at: shortText(40).optional(), title: shortText(200).optional() })).max(10).default([])
+      })
+    )
+    .max(PAIRS.length)
+    .default([]),
+  signals: z
+    .array(
+      z.object({
+        pair,
+        direction: z.enum(['BUY', 'SELL']),
+        entry: z.number().positive().finite(),
+        stopLoss: z.number().positive().finite(),
+        takeProfit: z.number().positive().finite(),
+        confidence: z.number().int().min(0).max(100).optional(),
+        reason: shortText(2000).default('')
+      })
+    )
+    .max(PAIRS.length)
+    .default([])
+});
+export type GrokReport = z.infer<typeof reportSchema>;
+
+export interface SubmitResult {
+  reportId: string;
+  accepted: Array<{ pair: string; direction: string; id: string }>;
+  rejected: Array<{ pair: string; direction: string; reason: string }>;
+}
+
+/**
+ * Stores the analysis and checks each trade like a manual signal: market open, the pair switched
+ * on, levels on the right sides, the strategy's minimum R:R, entry within the strategy's distance
+ * of the price in the latest snapshot. One open shadow trade per pair at a time.
+ */
+export async function submitReport(deps: Deps, report: GrokReport): Promise<SubmitResult> {
+  const { db } = deps;
+  const now = deps.now();
+  const strategy = await getStrategy(db);
+  let snap = await recentSnapshot(deps);
+  if (!snap && report.signals.length && !liveJobMinute(now)) snap = await buildSnapshot(deps).catch(() => null);
+  const prices = new Map(snap?.pairs.map(p => [p.pair, p.price]));
+  const open = new Set(
+    (await db.select({ pair: shadowSignals.pair }).from(shadowSignals).where(eq(shadowSignals.status, 'open'))).map(r => r.pair)
+  );
+
+  const generatedAt = report.generatedAt && !Number.isNaN(Date.parse(report.generatedAt)) ? new Date(report.generatedAt) : null;
+  const decided = report.signals.map(s => {
+    const reject = (reason: string) => ({ s, ok: false as const, reason });
+    if (isForexClosed(now)) return reject('The forex market is closed.');
+    if (!strategy.pairs.includes(s.pair)) return reject(`${s.pair} is switched off in the strategy settings.`);
+    if (open.has(s.pair)) return reject(`A shadow trade on ${s.pair} is still open.`);
+    let levels: ReturnType<typeof validateTradeLevels>;
+    try {
+      levels = validateTradeLevels(s, strategy.minRiskReward);
+    } catch (err) {
+      if (err instanceof RejectedSignal) return reject(err.message);
+      throw err;
+    }
+    const live = prices.get(s.pair);
+    if (!live) return reject('No recent price to check the entry against. Call get_market_snapshot, then submit again.');
+    const distance = Math.abs(levels.entry - live) / live;
+    if (distance > strategy.maxEntryDistancePct / 100) {
+      return reject(`Entry ${levels.entry} is ${(distance * 100).toFixed(2)}% from the price ${live}; the limit is ${strategy.maxEntryDistancePct}%.`);
+    }
+    open.add(s.pair);
+    return {
+      s,
+      ok: true as const,
+      check: { livePrice: live, priceAt: snap!.at, distancePct: Math.round(distance * 10000) / 100, riskReward: levels.riskReward, stopLossPips: levels.stopLossPips, takeProfitPips: levels.takeProfitPips, strategyVersion: strategy.version }
+    };
+  });
+
+  return db.transaction(async tx => {
+    const [rep] = await tx
+      .insert(grokReports)
+      .values({ generatedAt, analysis: report.analysis, proposed: report.signals.length, accepted: decided.filter(d => d.ok).length, createdAt: now })
+      .returning({ id: grokReports.id });
+    const out: SubmitResult = { reportId: rep!.id, accepted: [], rejected: [] };
+    for (const d of decided) {
+      const [row] = await tx
+        .insert(shadowSignals)
+        .values({
+          reportId: rep!.id,
+          source: 'grok_bot',
+          pair: d.s.pair,
+          direction: d.s.direction,
+          entry: String(d.s.entry),
+          stopLoss: String(d.s.stopLoss),
+          takeProfit: String(d.s.takeProfit),
+          confidence: d.s.confidence ?? null,
+          reason: d.s.reason,
+          check: d.ok ? d.check : null,
+          status: d.ok ? 'open' : 'rejected',
+          rejectReason: d.ok ? null : d.reason,
+          createdAt: now
+        })
+        .returning({ id: shadowSignals.id });
+      if (d.ok) out.accepted.push({ pair: d.s.pair, direction: d.s.direction, id: row!.id });
+      else out.rejected.push({ pair: d.s.pair, direction: d.s.direction, reason: d.reason });
+    }
+    await tx.insert(auditLog).values({
+      action: 'grok_report',
+      details: { reportId: rep!.id, pairsAnalysed: report.analysis.length, proposed: report.signals.length, accepted: out.accepted.length, rejected: out.rejected }
+    });
+    return out;
+  });
+}
+
+/* ---------- starting the routine ---------- */
+
+export type TriggerResult =
+  | { outcome: 'skipped'; reason: string }
+  | { outcome: 'failed'; stage: 'snapshot' | 'webhook'; reason: string; status?: number }
+  | { outcome: 'started'; status: number; pairs: number };
+
+export async function triggerGrokBot(deps: Deps): Promise<TriggerResult> {
+  const { webhookUrl, webhookKey, connectorToken } = deps.grok ?? {};
+  const now = deps.now();
+  const result = await (async (): Promise<TriggerResult> => {
+    if (!webhookUrl || !webhookKey) return { outcome: 'skipped', reason: 'webhook not configured' };
+    if (!connectorToken) return { outcome: 'skipped', reason: 'connector token not configured: the Bot could not report back' };
+    if (isForexClosed(now)) return { outcome: 'skipped', reason: 'forex market closed' };
+    let snapshot: Snapshot;
+    try {
+      snapshot = await buildSnapshot(deps);
+    } catch (err) {
+      return { outcome: 'failed', stage: 'snapshot', reason: String(err).slice(0, 300) };
+    }
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${webhookKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task: 'auralis_fx_research',
+          instructions:
+            'Research the pairs below (news and X posts from the last 24 hours, high-impact events in the next 24 hours), then call the Auralis tool submit_report once. Entry within rules.maxEntryDistancePct of the price, reward at least rules.minRiskReward times the risk (aim for 2 or more). Propose a trade only when news and structure agree.',
+          snapshot
+        }),
+        signal: AbortSignal.timeout(15_000)
+      });
+      if (!res.ok) return { outcome: 'failed', stage: 'webhook', status: res.status, reason: (await res.text().catch(() => '')).slice(0, 200) };
+      return { outcome: 'started', status: res.status, pairs: snapshot.pairs.length };
+    } catch (err) {
+      return { outcome: 'failed', stage: 'webhook', reason: String(err).slice(0, 300) };
+    }
+  })();
+  await deps.db.insert(auditLog).values({ action: 'grok_trigger', details: result });
+  if (result.outcome === 'failed') {
+    await deps.alert('grok_trigger_failed', `Grok Bot routine could not be started (${result.stage})`, { ...result });
+  }
+  return result;
+}
+
+/** Open shadow trades, for the outcome tracker. */
+export async function openShadowSignals(deps: Deps) {
+  const rows = await deps.db.select().from(shadowSignals).where(and(eq(shadowSignals.status, 'open')));
+  return rows.map(r => ({
+    id: r.id,
+    pair: r.pair,
+    direction: r.direction as 'BUY' | 'SELL',
+    entry: Number(r.entry),
+    stopLoss: Number(r.stopLoss),
+    takeProfit: Number(r.takeProfit),
+    createdAt: r.createdAt
+  }));
+}

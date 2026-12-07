@@ -5,6 +5,7 @@
  *  PUT /admin/strategy            Analyst: new settings within the limits, a reason and a fresh
  *                                 authenticator code; takes effect on the next run
  *  GET /admin/track-record        Analyst, Finance, Viewer: results by month, pair and source
+ *                                 (?source=grok: the Grok Bot's shadow trades, kept apart)
  *  GET /admin/track-record.csv    the same signals, one row each
  *
  * The track record stays inside the admin (owner decision P2-10: not published).
@@ -12,7 +13,7 @@
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { auditLog, signalOutcomes, signals } from '../db/schema.js';
+import { auditLog, shadowSignals, signalOutcomes, signals } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { setSetting } from '../lib/settings.js';
 import { getStrategy, STRATEGY_BOUNDS, STRATEGY_DEFAULTS, strategySchema } from '../signals/strategy.js';
@@ -31,7 +32,8 @@ interface Row {
   stopLoss: number;
   takeProfit: number;
   confidence: number | null;
-  source: 'pipeline' | 'manual';
+  /** grok: Grok Bot shadow trades, never sent to members */
+  source: 'pipeline' | 'manual' | 'grok';
   strategyVersion: number | null;
   result: Result;
   exitPrice: number | null;
@@ -148,18 +150,47 @@ export function strategyRoutes(deps: Deps, g: Guards) {
     }));
   }
 
+  async function closedShadow(months: number): Promise<Row[]> {
+    const since = new Date(deps.now().getTime() - months * 31 * 864e5);
+    const rows = await db
+      .select()
+      .from(shadowSignals)
+      .where(and(eq(shadowSignals.status, 'closed'), gte(shadowSignals.createdAt, since)))
+      .orderBy(desc(shadowSignals.createdAt));
+    return rows.map(r => ({
+      id: r.id,
+      createdAt: r.createdAt,
+      pair: r.pair,
+      direction: r.direction,
+      entry: Number(r.entry),
+      stopLoss: Number(r.stopLoss),
+      takeProfit: Number(r.takeProfit),
+      confidence: r.confidence,
+      source: 'grok' as const,
+      strategyVersion: typeof (r.check as { strategyVersion?: unknown } | null)?.strategyVersion === 'number' ? (r.check as { strategyVersion: number }).strategyVersion : null,
+      result: r.result!,
+      exitPrice: r.exitPrice === null ? null : Number(r.exitPrice),
+      pips: r.pips === null ? null : Number(r.pips),
+      closedAt: r.closedAt!
+    }));
+  }
+
   const monthsParam = (v: string | undefined) => Math.max(1, Math.min(36, Number.parseInt(v ?? '', 10) || 12));
 
   app.get('/admin/track-record', g.requireAdmin, g.allow('analyst', 'finance', 'viewer'), async c => {
     const months = monthsParam(c.req.query('months'));
     const source = c.req.query('source');
-    let rows = await closedSignals(months);
+    // "All" means what members got; Grok shadow trades are only shown on their own
+    const grok = source === 'grok';
+    let rows = grok ? await closedShadow(months) : await closedSignals(months);
     if (source === 'pipeline' || source === 'manual') rows = rows.filter(r => r.source === source);
-    const [open] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(signals)
-      .leftJoin(signalOutcomes, eq(signalOutcomes.signalId, signals.id))
-      .where(and(eq(signals.type, 'signal'), eq(signals.status, 'live'), sql`${signalOutcomes.signalId} is null`));
+    const [open] = grok
+      ? await db.select({ n: sql<number>`count(*)::int` }).from(shadowSignals).where(eq(shadowSignals.status, 'open'))
+      : await db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(signals)
+          .leftJoin(signalOutcomes, eq(signalOutcomes.signalId, signals.id))
+          .where(and(eq(signals.type, 'signal'), eq(signals.status, 'live'), sql`${signalOutcomes.signalId} is null`));
     const table = <K extends string>(key: (r: Row) => K) =>
       [...groupBy(rows, key).entries()].map(([k, rs]) => ({ key: k, ...summarise(rs) }));
     return c.json({
@@ -175,7 +206,8 @@ export function strategyRoutes(deps: Deps, g: Guards) {
   });
 
   app.get('/admin/track-record.csv', g.requireAdmin, g.allow('analyst', 'finance', 'viewer'), async c => {
-    const rows = await closedSignals(monthsParam(c.req.query('months')));
+    const m = monthsParam(c.req.query('months'));
+    const rows = c.req.query('source') === 'grok' ? await closedShadow(m) : await closedSignals(m);
     const head = ['sent_utc', 'pair', 'direction', 'entry', 'stop_loss', 'take_profit', 'confidence', 'source', 'strategy_version', 'result', 'exit_price', 'pips', 'closed_utc'];
     const lines = rows.map(r =>
       [r.createdAt, r.pair, r.direction, r.entry, r.stopLoss, r.takeProfit, r.confidence, r.source, r.strategyVersion, r.result, r.exitPrice, r.pips, r.closedAt]

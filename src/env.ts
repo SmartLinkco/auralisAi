@@ -37,6 +37,11 @@ export function depsFromEnv(): Deps {
     marketData: process.env.TWELVE_DATA_API_KEY ? twelveData(process.env.TWELVE_DATA_API_KEY) : undefined,
     ai: process.env.GEMINI_API_KEY ? gemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || 'gemini-2.5-flash') : undefined,
     cronSecret: process.env.CRON_SECRET || undefined,
+    grok: {
+      webhookUrl: process.env.GROK_BOT_WEBHOOK_URL || undefined,
+      webhookKey: process.env.GROK_BOT_WEBHOOK_KEY || undefined,
+      connectorToken: process.env.GROK_CONNECTOR_TOKEN || undefined
+    },
     secret: required('SESSION_COOKIE_SECRET'),
     secureCookies: process.env.INSECURE_COOKIES !== '1',
     now: () => new Date()

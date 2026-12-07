@@ -27,6 +27,12 @@ export interface Deps {
   cronSecret?: string;
   /** Premium signal SMS (Kalert); skipped when not configured */
   sms?: SmsSender;
+  /**
+   * Grok Bot research routine (shadow). webhookUrl/webhookKey: the routine's webhook trigger, which
+   * /cron/grok calls. connectorToken: what the Bot's custom connector sends as a Bearer token to
+   * /integrations/grok/mcp. Each part is off while its value is missing.
+   */
+  grok?: { webhookUrl?: string; webhookKey?: string; connectorToken?: string };
   /** where enterprise enquiries go; falls back to the alert address */
   enquiryTo?: string;
   /** keys the OTP code hashes */

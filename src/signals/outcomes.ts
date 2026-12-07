@@ -16,8 +16,9 @@
  * Pips are signed: positive is a gain for someone who took the trade.
  */
 import { and, eq, isNull } from 'drizzle-orm';
-import { auditLog, signalOutcomes, signals } from '../db/schema.js';
+import { auditLog, shadowSignals, signalOutcomes, signals } from '../db/schema.js';
 import type { Deps } from '../deps.js';
+import { openShadowSignals } from '../integrations/grok.js';
 import { calculatePips } from './levels.js';
 import { isForexClosed } from './marketData.js';
 import type { Candle } from './smc.js';
@@ -90,7 +91,14 @@ export function decideOutcome(s: OpenSignal, candles: Candle[], now: Date): Outc
 export type TrackerResult =
   | { outcome: 'skipped'; reason: string }
   | { outcome: 'failed'; reason: string }
-  | { outcome: 'done'; checked: number; closed: Array<{ signalId: string; pair: string } & Outcome>; stillOpen: number };
+  | {
+      outcome: 'done';
+      checked: number;
+      closed: Array<{ signalId: string; pair: string } & Outcome>;
+      stillOpen: number;
+      /** Grok Bot shadow trades, scored by the same rules (present when there were any) */
+      shadow?: { checked: number; closed: number };
+    };
 
 export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
   const { db } = deps;
@@ -114,15 +122,17 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
         createdAt: s.createdAt
       }))
       .filter(s => s.pair && [s.entry, s.stopLoss, s.takeProfit].every(Number.isFinite));
-    if (!open.length) return { outcome: 'skipped', reason: 'no open signals' };
+    const shadow = await openShadowSignals(deps);
+    if (!open.length && !shadow.length) return { outcome: 'skipped', reason: 'no open signals' };
 
     // Prices don't move while the market is closed, except an expiry may fall due.
-    const anyDue = open.some(s => now.getTime() >= s.createdAt.getTime() + MAX_OPEN_HOURS * HOUR);
+    const anyDue = [...open, ...shadow].some(s => now.getTime() >= s.createdAt.getTime() + MAX_OPEN_HOURS * HOUR);
     if (isForexClosed(now) && !anyDue) return { outcome: 'skipped', reason: 'forex market closed' };
 
     let candles: Record<string, Candle[]>;
     try {
-      candles = await deps.marketData.hourly([...new Set(open.map(s => s.pair))]);
+      // one request for member and shadow signals together (Twelve Data: 8 credits a minute)
+      candles = await deps.marketData.hourly([...new Set([...open, ...shadow].map(s => s.pair))]);
     } catch (err) {
       return { outcome: 'failed', reason: err instanceof Error ? err.message : String(err) };
     }
@@ -154,7 +164,31 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
       });
       closed.push({ signalId: s.id, pair: s.pair, ...o });
     }
-    return { outcome: 'done', checked: open.length, closed, stillOpen: open.length - closed.length };
+    let shadowClosed = 0;
+    for (const s of shadow) {
+      const c = candles[s.pair];
+      if (!c?.length) continue;
+      const o = decideOutcome(s, c, now);
+      if (!o) continue;
+      await db
+        .update(shadowSignals)
+        .set({
+          status: 'closed',
+          result: o.result,
+          exitPrice: o.exitPrice === null ? null : String(o.exitPrice),
+          pips: o.pips === null ? null : String(o.pips),
+          closedAt: o.closedAt
+        })
+        .where(and(eq(shadowSignals.id, s.id), eq(shadowSignals.status, 'open')));
+      shadowClosed++;
+    }
+    return {
+      outcome: 'done',
+      checked: open.length,
+      closed,
+      stillOpen: open.length - closed.length,
+      ...(shadow.length ? { shadow: { checked: shadow.length, closed: shadowClosed } } : {})
+    };
   })();
 
   await db.insert(auditLog).values({ action: 'outcome_tracker', details: result });

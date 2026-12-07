@@ -1264,3 +1264,74 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Grok research ---------- */
+.biasList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.biasList > li {
+  list-style: none;
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.biasHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-3);
+  font-size: 0.9375rem;
+}
+
+.bias {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.bias[data-bias='up'] {
+  background: var(--buy-bg);
+  color: var(--buy);
+}
+
+.bias[data-bias='down'] {
+  background: var(--sell-bg);
+  color: var(--sell);
+}
+
+.reasons {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+
+.events,
+.sources {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+}
+
+.sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--link);
+}
