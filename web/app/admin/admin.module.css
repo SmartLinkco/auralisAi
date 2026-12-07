@@ -1335,3 +1335,19 @@
   gap: 3px;
   color: var(--link);
 }
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.runStatus {
+  margin: var(--s-3) 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.runStatus:empty {
+  display: none;
+}

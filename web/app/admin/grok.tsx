@@ -1,9 +1,9 @@
 'use client';
 
-import { Check, ExternalLink, RefreshCw, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Check, ExternalLink, Play, RefreshCw, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Spinner } from '@/components/dialog';
-import { adminApi, type GrokState } from '@/lib/admin';
+import { adminApi, type GrokState, type Role } from '@/lib/admin';
 import { ago, dateTime, price, RESULT_LABEL } from '@/lib/format';
 import s from './admin.module.css';
 import type { Act } from './shared';
@@ -18,18 +18,75 @@ const host = (u: string) => {
   }
 };
 
-export function GrokView({ act }: { act: Act }) {
+type Run = { phase: 'idle' } | { phase: 'gold'; until: number } | { phase: 'starting' } | { phase: 'waiting'; since: number; lastReport: string | null } | { phase: 'done'; text: string };
+
+/** After a start, the page checks for the Bot's report this often, for this long. */
+const POLL_MS = 30_000;
+const POLL_FOR_MS = 15 * 60_000;
+
+export function GrokView({ act, role }: { act: Act; role: Role }) {
   const [d, setD] = useState<GrokState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [run, setRun] = useState<Run>({ phase: 'idle' });
+  const [tick, setTick] = useState(0);
+  const latestId = useRef<string | null>(null);
+  const canRun = role === 'owner' || role === 'analyst';
 
   const load = useCallback(async () => {
     setBusy(true);
     const r = await act(() => adminApi.grok());
     setBusy(false);
-    if (r.ok) setD(r);
+    if (r.ok) {
+      setD(r);
+      latestId.current = r.reports[0]?.id ?? null;
+    }
   }, [act]);
 
   useEffect(() => void load(), [load]);
+
+  const start = useCallback(
+    async (goldDone: boolean) => {
+      setRun({ phase: 'starting' });
+      const r = await act(() => adminApi.runGrok(goldDone));
+      if (!r.ok) return setRun({ phase: 'idle' });
+      if (r.step === 'gold') return setRun({ phase: 'gold', until: Date.now() + r.waitSeconds * 1000 });
+      const res = r.result;
+      if (res.outcome === 'started') setRun({ phase: 'waiting', since: Date.now(), lastReport: latestId.current });
+      else setRun({ phase: 'done', text: res.outcome === 'skipped' ? `Skipped: ${res.reason}` : `The Bot refused the start (${res.stage}${res.status ? ` ${res.status}` : ''}). See Routine starts below.` });
+      void load();
+    },
+    [act, load]
+  );
+
+  // gold fetched: count down to the next minute, then start the Bot
+  useEffect(() => {
+    if (run.phase !== 'gold') return;
+    const left = run.until - Date.now();
+    if (left <= 0) return void start(true);
+    const t = setTimeout(() => setTick(x => x + 1), Math.min(1000, left));
+    return () => clearTimeout(t);
+  }, [run, tick, start]);
+
+  // started: look for the report until it arrives
+  useEffect(() => {
+    if (run.phase !== 'waiting') return;
+    if (latestId.current && latestId.current !== run.lastReport) return setRun({ phase: 'done', text: 'Report received: see Latest analysis and Shadow trades.' });
+    if (Date.now() - run.since > POLL_FOR_MS) return setRun({ phase: 'done', text: 'No report after 15 minutes. Check the routine\u2019s chat in the Grok app.' });
+    const t = setTimeout(() => void load().then(() => setTick(x => x + 1)), POLL_MS);
+    return () => clearTimeout(t);
+  }, [run, tick, load]);
+
+  const status =
+    run.phase === 'gold'
+      ? `Gold price fetched. Starting the Bot in ${Math.max(0, Math.ceil((run.until - Date.now()) / 1000))} s (the price feed allows 8 symbols a minute).`
+      : run.phase === 'starting'
+        ? 'Starting…'
+        : run.phase === 'waiting'
+          ? `Bot started ${Math.round((Date.now() - run.since) / 60000)} min ago. Waiting for its report; this page checks every 30 s.`
+          : run.phase === 'done'
+            ? run.text
+            : '';
+  const running = run.phase === 'gold' || run.phase === 'starting' || run.phase === 'waiting';
 
   if (!d) {
     return (
@@ -56,10 +113,20 @@ export function GrokView({ act }: { act: Act }) {
             prices. Members don&rsquo;t receive them.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={busy}>
-          <RefreshCw size={16} aria-hidden /> Refresh
-        </button>
+        <div className={s.headActions}>
+          {canRun ? (
+            <button type="button" className="btn btn-primary" onClick={() => void start(false)} disabled={running}>
+              {running ? <Spinner /> : <Play size={16} aria-hidden />} Run research now
+            </button>
+          ) : null}
+          <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={busy}>
+            <RefreshCw size={16} aria-hidden /> Refresh
+          </button>
+        </div>
       </div>
+      <p className={s.runStatus} role="status" aria-live="polite">
+        {status}
+      </p>
 
       <section className={s.section} aria-labelledby="h-gsetup">
         <h2 id="h-gsetup">Setup</h2>

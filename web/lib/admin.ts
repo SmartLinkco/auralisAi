@@ -224,6 +224,7 @@ const ADMIN_MESSAGES: Record<string, string> = {
   already_paused: 'The hourly run is already paused.',
   already_running: 'The hourly run is already running.',
   not_open: 'Only open signals can be cancelled.',
+  grok_busy: 'The hourly jobs are using the price feed right now. Try again in a few minutes.',
   not_found: 'Not found. It may have been deleted.',
   admin_auth_required: 'Your admin session has ended. Please log in again.',
   locked: 'Too many wrong authenticator codes. The account is locked for 15 minutes.',
@@ -303,6 +304,11 @@ export const adminApi = {
   saveStrategy: (values: Omit<Strategy, 'version'>, reason: string) =>
     call<{ strategy: Strategy }>('/admin/strategy', { method: 'PUT', body: { ...values, reason } }),
   grok: () => call<GrokState>('/admin/grok'),
+  runGrok: (goldDone: boolean) =>
+    call<{ step: 'gold'; gold: string; waitSeconds: number } | { step: 'start'; result: GrokState['triggers'][number]['details'] }>('/admin/grok/run', {
+      method: 'POST',
+      body: { goldDone }
+    }),
   trackRecord: (months: number, source: 'all' | 'pipeline' | 'manual' | 'grok') =>
     call<TrackRecord>(`/admin/track-record?months=${months}${source === 'all' ? '' : `&source=${source}`}`),
   resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' })

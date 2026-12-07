@@ -158,7 +158,7 @@ export default function AdminPage() {
         {section === 'signals' ? <SignalsView act={act} role={role} toast={toast} /> : null}
         {section === 'strategy' ? <StrategyView act={act} role={role} toast={toast} /> : null}
         {section === 'record' ? <TrackRecordView act={act} /> : null}
-        {section === 'grok' ? <GrokView act={act} /> : null}
+        {section === 'grok' ? <GrokView act={act} role={role} /> : null}
         {section === 'publish' && (role === 'owner' || role === 'analyst') ? <PublishView act={act} toast={toast} /> : null}
         {section === 'team' && role === 'owner' ? <TeamView me={me} act={act} toast={toast} /> : null}
       </main>

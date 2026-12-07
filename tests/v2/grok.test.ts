@@ -221,4 +221,30 @@ describe('admin', () => {
     const s = await loginAdmin(t, 'support@team.test');
     expect((await t.call('/admin/grok', { cookie: s.cookie })).status).toBe(403);
   });
+
+  it('an analyst can start a run: gold first, then the Bot a minute later; viewers cannot', async () => {
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (sent.push(url), new Response('{}', { status: 200 })));
+    await makeAdmin(db, 'analyst@team.test', 'analyst');
+    const a = await loginAdmin(t, 'analyst@team.test');
+    const run = (goldDone = false) => t.call('/admin/grok/run', { cookie: a.cookie, body: { goldDone } });
+    const first = (await (await run()).json()) as { step: string; waitSeconds: number };
+    expect(first).toMatchObject({ step: 'gold', gold: 'done' });
+    expect(fetched).toEqual([['XAU/USD']]);
+    expect(sent).toHaveLength(0);
+    t.advance(first.waitSeconds * 1000);
+    const second = (await (await run(true)).json()) as { step: string; result: { outcome: string; pairs: number } };
+    expect(second).toMatchObject({ step: 'start', result: { outcome: 'started', pairs: 9 } });
+    expect(fetched[1]).toHaveLength(8);
+    expect(sent).toEqual(['https://bot.grok.test/hooks/abc']);
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, 'admin.grok_run'));
+    expect(logs).toHaveLength(2);
+    // while the hourly jobs use the price feed
+    t.advance(4 * 60_000); // :05
+    expect(await (await run(true)).json()).toMatchObject({ error: 'grok_busy' });
+
+    await makeAdmin(db, 'viewer2@team.test', 'viewer');
+    const v = await loginAdmin(t, 'viewer2@team.test');
+    expect((await t.call('/admin/grok/run', { cookie: v.cookie, body: {} })).status).toBe(403);
+  });
 });
