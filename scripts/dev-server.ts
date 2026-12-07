@@ -147,11 +147,40 @@ const deps: Deps = {
   },
   sms: { send: async (to, body) => (console.log(`[sms] to ${to.length}: ${body}`), {}) },
   enquiryTo: 'sales@localhost',
+  // pretend Grok setup: the connector works locally; the webhook goes nowhere
+  grok: { connectorToken: 'local-grok-token', webhookUrl: 'http://localhost:9/grok-webhook', webhookKey: 'local' },
+  cronSecret: 'local-cron-secret',
   secret: 'local-dev-secret-not-for-production',
   secureCookies: false,
   now: () => new Date()
 };
 app = createApp(deps);
+
+// A sample Grok research report with shadow trades, for the Grok research screen.
+{
+  const [rep] = await db
+    .insert(schema.grokReports)
+    .values({
+      generatedAt: new Date(Date.now() - 3 * 3600e3),
+      proposed: 3,
+      accepted: 2,
+      createdAt: new Date(Date.now() - 3 * 3600e3),
+      analysis: [
+        { pair: 'EUR/USD', bias: 'up', conviction: 72, reasons: ['ECB speakers lean hawkish after firm core inflation', 'Dollar softer on weaker US jobless claims'], events: [{ at: '13:30 UTC', name: 'US CPI', impact: 'high' }], sources: [{ url: 'https://www.ecb.europa.eu/press', title: 'ECB press' }, { url: 'https://x.com/example/status/1' }] },
+        { pair: 'USD/JPY', bias: 'down', conviction: 64, reasons: ['BoJ rate-hike talk picking up', 'Yields easing'], events: [], sources: [{ url: 'https://www.boj.or.jp/en/' }] },
+        { pair: 'XAU/USD', bias: 'up', conviction: 58, reasons: ['Real yields falling', 'Central-bank buying continues'], events: [], sources: [] },
+        { pair: 'GBP/USD', bias: 'none', conviction: 30, reasons: ['Mixed UK data; no clear driver'], events: [], sources: [] }
+      ]
+    })
+    .returning({ id: schema.grokReports.id });
+  const base = { reportId: rep!.id, source: 'grok_bot' };
+  await db.insert(schema.shadowSignals).values([
+    { ...base, pair: 'EUR/USD', direction: 'BUY', entry: '1.1003', stopLoss: '1.0973', takeProfit: '1.1063', confidence: 74, reason: 'Hawkish ECB and a held pullback into the H4 order block.', status: 'open', createdAt: new Date(Date.now() - 3 * 3600e3) },
+    { ...base, pair: 'USD/JPY', direction: 'SELL', entry: '150.05', stopLoss: '150.55', takeProfit: '149.05', confidence: 66, reason: 'BoJ talk and easing yields.', status: 'closed', result: 'tp_hit', exitPrice: '149.05', pips: '100.0', closedAt: new Date(Date.now() - 3600e3), createdAt: new Date(Date.now() - 30 * 3600e3) },
+    { ...base, pair: 'GBP/USD', direction: 'BUY', entry: '1.3000', stopLoss: '1.2900', takeProfit: '1.3200', confidence: 55, reason: 'Breakout attempt.', status: 'rejected', rejectReason: 'Entry 1.3 is 2.36% from the price 1.27; the limit is 0.3%.', createdAt: new Date(Date.now() - 3 * 3600e3) }
+  ] as never);
+  await db.insert(schema.auditLog).values({ action: 'grok_trigger', details: { outcome: 'started', status: 200, pairs: 9 }, createdAt: new Date(Date.now() - 3.1 * 3600e3) });
+}
 
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',

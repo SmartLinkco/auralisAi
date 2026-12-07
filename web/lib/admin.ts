@@ -37,6 +37,8 @@ export interface JobRun {
 
 export interface Overview {
   members: { total: number; premium: number; free: number; new7d: number };
+  /** who sends signals to members */
+  generator: 'engine' | 'grok';
   signals: {
     today: number;
     open: number;
@@ -202,7 +204,18 @@ export interface ShadowTrade {
   createdAt: string;
   closedAt: string | null;
 }
+export interface GeneratorState {
+  generator: 'engine' | 'grok';
+  changedAt: string | null;
+  reason: string | null;
+  grokConfigured: boolean;
+  grokStats: { closedTrades: number; wins: number; avgR: number | null; weeks: number; meetsBar: boolean };
+  bar: { minTrades: number; minWeeks: number; minAvgR: number };
+}
+
 export interface GrokState {
+  /** Grok is the live generator */
+  live: boolean;
   setup: { webhook: boolean; connector: boolean; schedule: boolean; endpoint: string };
   totals: { open: number; closed: number; rejected: number };
   triggers: Array<{ at: string; details: { outcome: 'started' | 'skipped' | 'failed'; reason?: string; stage?: string; status?: number; pairs?: number } }>;
@@ -304,6 +317,9 @@ export const adminApi = {
   saveStrategy: (values: Omit<Strategy, 'version'>, reason: string) =>
     call<{ strategy: Strategy }>('/admin/strategy', { method: 'PUT', body: { ...values, reason } }),
   grok: () => call<GrokState>('/admin/grok'),
+  generator: () => call<GeneratorState>('/admin/strategy/generator'),
+  setGenerator: (generator: 'engine' | 'grok', reason: string) =>
+    call<{ generator: 'engine' | 'grok' }>('/admin/strategy/generator', { method: 'PUT', body: { generator, reason } }),
   runGrok: (goldDone: boolean) =>
     call<{ step: 'gold'; gold: string; waitSeconds: number } | { step: 'start'; result: GrokState['triggers'][number]['details'] }>('/admin/grok/run', {
       method: 'POST',

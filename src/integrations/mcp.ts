@@ -39,7 +39,7 @@ const TOOLS = [
     name: 'submit_report',
     title: 'Submit research report',
     description:
-      'Deliver the research run once: per-pair analysis and any proposed trades. Trades are checked like manual signals (market open, levels on the right sides, the minimum risk:reward, entry within the allowed distance of the snapshot price, one open trade per pair) and recorded as shadow trades to be scored against real prices. Nothing is sent to members. The reply lists which trades were accepted and why any were rejected.',
+      'Deliver the research run once: per-pair analysis and any proposed trades. Trades are checked like manual signals (market open, levels on the right sides, the minimum risk:reward, entry within the allowed distance of the snapshot price, one open trade per pair) and recorded as shadow trades to be scored against real prices. When snapshot.rules.live is true, the most confident accepted trade on a member pair with confidence at least rules.minConfidence is also sent to members as a live signal (at most one per run, none within rules.signalGapHours of the last signal). The reply lists what was accepted, rejected and sent live.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -131,7 +131,8 @@ export function grokRoutes(deps: Deps) {
       const lines = [
         `Report ${r.reportId} saved: ${parsed.data.analysis.length} pairs analysed, ${r.accepted.length} trade(s) accepted as shadow, ${r.rejected.length} rejected.`,
         ...r.accepted.map(a => `Accepted: ${a.direction} ${a.pair}`),
-        ...r.rejected.map(x => `Rejected: ${x.direction} ${x.pair}: ${x.reason}`)
+        ...r.rejected.map(x => `Rejected: ${x.direction} ${x.pair}: ${x.reason}`),
+        ...(r.live ? ['signalId' in r.live ? `Sent live to members: ${r.live.direction} ${r.live.pair}` : `Not sent live: ${r.live.none}`] : [])
       ];
       return text(lines.join('\n'), false, r);
     }
@@ -150,7 +151,7 @@ export function grokRoutes(deps: Deps) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'auralis', title: 'Auralis AI', version: '1.0.0' },
           instructions:
-            'Auralis AI forex research connector. Read prices with get_market_snapshot (or use the snapshot in the webhook body), research news and X, then call submit_report once per run. Proposed trades are recorded as shadow trades and scored against real prices; nothing is sent to members.'
+            'Auralis AI forex research connector. Read prices with get_market_snapshot (or use the snapshot in the webhook body), research news and X, then call submit_report once per run. Proposed trades are recorded as shadow trades and scored against real prices; when the snapshot says rules.live is true, the best qualifying trade is also sent to members.'
         });
       }
       case 'ping':

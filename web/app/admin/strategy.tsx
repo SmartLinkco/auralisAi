@@ -1,9 +1,9 @@
 'use client';
 
-import { Download, RotateCcw } from 'lucide-react';
+import { Bot, Cpu, Download, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@/components/dialog';
-import { adminApi, PAIRS, type Role, type Strategy, type StrategyKey, type StrategyState, type TrackRecord } from '@/lib/admin';
+import { adminApi, PAIRS, type GeneratorState, type Role, type Strategy, type StrategyKey, type StrategyState, type TrackRecord } from '@/lib/admin';
 import { dateTime } from '@/lib/format';
 import s from './admin.module.css';
 import { ReasonDialog, type Act, type ToastFn } from './shared';
@@ -90,6 +90,8 @@ export function StrategyView({ role, act, toast }: { role: Role; act: Act; toast
           </button>
         ) : null}
       </div>
+
+      <GeneratorPanel role={role} act={act} toast={toast} />
 
       <form
         className={s.strategyForm}
@@ -349,7 +351,7 @@ export function TrackRecordView({ act }: { act: Act }) {
           {table('By month', 'h-tr-month', d!.byMonth, 'Month', monthName)}
           {table('By pair', 'h-tr-pair', d!.byPair, 'Pair')}
           {source === 'all'
-            ? table('By source', 'h-tr-src', d!.bySource, 'Source', k => (k === 'manual' ? 'Manual' : 'Hourly run'))
+            ? table('By source', 'h-tr-src', d!.bySource, 'Source', k => (k === 'manual' ? 'Manual' : k === 'grok' ? 'Grok Bot (live)' : 'Hourly run'))
             : table('By direction', 'h-tr-dir', d!.byDirection, 'Direction')}
         </>
       ) : (
@@ -358,5 +360,122 @@ export function TrackRecordView({ act }: { act: Act }) {
         </p>
       )}
     </>
+  );
+}
+
+const GENERATORS = [
+  {
+    id: 'engine' as const,
+    icon: <Cpu size={20} aria-hidden />,
+    name: 'Hourly engine',
+    text: 'Checks the member pairs at :05 every hour with the rules below, and asks the review model about the best setup.'
+  },
+  {
+    id: 'grok' as const,
+    icon: <Bot size={20} aria-hidden />,
+    name: 'Grok Bot',
+    text: 'Researches news and X four times each weekday. Its most confident trade that passes the rules below (and its confidence bar) goes out; the rest stay in shadow.'
+  }
+];
+
+/** Which generator sends signals to members. Everyone with Strategy sees it; the Owner switches it. */
+function GeneratorPanel({ role, act, toast }: { role: Role; act: Act; toast: ToastFn }) {
+  const [g, setG] = useState<GeneratorState | null>(null);
+  const [target, setTarget] = useState<'engine' | 'grok' | null>(null);
+  const isOwner = role === 'owner';
+
+  const load = useCallback(async () => {
+    const r = await act(() => adminApi.generator());
+    if (r.ok) setG(r);
+  }, [act]);
+  useEffect(() => void load(), [load]);
+
+  if (!g) return null;
+  const st = g.grokStats;
+  const checks = [
+    { label: 'Closed shadow trades', value: `${st.closedTrades} of ${g.bar.minTrades}`, ok: st.closedTrades >= g.bar.minTrades },
+    { label: 'Weeks of results', value: `${st.weeks} of ${g.bar.minWeeks}`, ok: st.weeks >= g.bar.minWeeks },
+    { label: 'Average per trade', value: st.avgR === null ? '—' : `${st.avgR > 0 ? '+' : ''}${st.avgR} R (needs +${g.bar.minAvgR})`, ok: st.avgR !== null && st.avgR > g.bar.minAvgR }
+  ];
+
+  const done = async (reason: string | null) => {
+    if (reason === null || !target) return setTarget(null);
+    const r = await act(() => adminApi.setGenerator(target, reason));
+    if (!r.ok) return;
+    setTarget(null);
+    toast(target === 'grok' ? 'Grok Bot now sends signals to members. The hourly engine stands down.' : 'The hourly engine sends signals again. Grok is back to shadow.');
+    void load();
+  };
+
+  return (
+    <section className={s.section} aria-labelledby="h-gen">
+      <div className={s.sectionHead}>
+        <h2 id="h-gen">Who sends signals to members</h2>
+        <span>{g.changedAt ? `Since ${dateTime(g.changedAt)}` : 'The hourly engine, since launch'}</span>
+      </div>
+      <div className={s.genPick} role="radiogroup" aria-labelledby="h-gen">
+        {GENERATORS.map(x => {
+          const live = g.generator === x.id;
+          const blocked = x.id === 'grok' && !g.grokConfigured;
+          return (
+            <button
+              key={x.id}
+              type="button"
+              role="radio"
+              aria-checked={live}
+              className={s.genOption}
+              disabled={!isOwner || live || blocked}
+              onClick={() => setTarget(x.id)}
+            >
+              <span className={s.genIcon}>{x.icon}</span>
+              <span className={s.genText}>
+                <strong>
+                  {x.name} {live ? <span className={s.livePill}>Live</span> : null}
+                </strong>
+                <span>{x.text}</span>
+                {blocked ? <span className={s.bad}>Grok research isn&rsquo;t fully set up yet.</span> : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className={s.genBar}>
+        <span>Grok&rsquo;s shadow record against the agreed bar:</span>
+        <ul>
+          {checks.map(c => (
+            <li key={c.label} data-ok={c.ok}>
+              {c.label}: <b>{c.value}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {!isOwner ? <p className={s.dim}>Only the Owner can switch the generator.</p> : null}
+
+      <ReasonDialog
+        open={target !== null}
+        danger={target === 'grok' && !st.meetsBar}
+        title={target === 'grok' ? 'Send Grok\u2019s signals to members?' : 'Switch back to the hourly engine?'}
+        confirm={target === 'grok' ? 'Make Grok live' : 'Switch back'}
+        body={
+          target === 'grok' ? (
+            <>
+              <p>
+                From the next Grok run, its most confident trade that passes the strategy rules, with confidence {''}
+                at or above the minimum, is emailed and texted to members like any signal. The hourly engine stops publishing.
+              </p>
+              {!st.meetsBar ? (
+                <p className={s.bad}>
+                  Grok hasn&rsquo;t met the agreed bar yet ({st.closedTrades} closed shadow trades over {st.weeks} weeks
+                  {st.avgR === null ? '' : `, average ${st.avgR} R`}).
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p>The hourly engine publishes again from its next run. Grok keeps researching in shadow.</p>
+          )
+        }
+        onDone={done}
+      />
+    </section>
   );
 }

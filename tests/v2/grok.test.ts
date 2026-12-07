@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as schema from '../../src/db/schema.js';
 import type { Db } from '../../src/deps.js';
+import { runSignalJob } from '../../src/signals/job.js';
 import { runOutcomeTracker } from '../../src/signals/outcomes.js';
 import type { Candle } from '../../src/signals/smc.js';
 import { loginAdmin, makeAdmin } from './adminHelpers.js';
@@ -246,5 +247,61 @@ describe('admin', () => {
     await makeAdmin(db, 'viewer2@team.test', 'viewer');
     const v = await loginAdmin(t, 'viewer2@team.test');
     expect((await t.call('/admin/grok/run', { cookie: v.cookie, body: {} })).status).toBe(403);
+  });
+});
+
+describe('live generator switch', () => {
+  const owner = async () => {
+    await makeAdmin(db, 'owner@team.test', 'owner');
+    return loginAdmin(t, 'owner@team.test');
+  };
+  const setGen = (cookie: string, generator: string, reason = 'Testing Grok live') =>
+    t.call('/admin/strategy/generator', { cookie, method: 'PUT', body: { generator, reason } });
+
+  it('only the Owner switches it, with a reason, once Grok is set up; audited', async () => {
+    await makeAdmin(db, 'an@team.test', 'analyst');
+    const a = await loginAdmin(t, 'an@team.test');
+    expect((await setGen(a.cookie, 'grok')).status).toBe(403);
+    const o = await owner();
+    const view = (await (await t.call('/admin/strategy/generator', { cookie: o.cookie })).json()) as { generator: string; grokStats: { closedTrades: number; meetsBar: boolean } };
+    expect(view).toMatchObject({ generator: 'engine', grokStats: { closedTrades: 0, meetsBar: false } });
+    expect((await setGen(o.cookie, 'grok', 'x')).status).toBe(400);
+    t.deps.grok = { connectorToken: TOKEN };
+    expect(await (await setGen(o.cookie, 'grok')).json()).toMatchObject({ error: 'not_configured' });
+    t.deps.grok = { connectorToken: TOKEN, webhookUrl: 'https://bot.grok.test/hooks/abc', webhookKey: 'hook-key' };
+    expect((await setGen(o.cookie, 'grok')).status).toBe(200);
+    expect((await setGen(o.cookie, 'grok')).status).toBe(400); // unchanged
+    const [log] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, 'admin.generator_changed'));
+    expect(log!.details).toMatchObject({ from: 'engine', to: 'grok' });
+  });
+
+  it('while Grok is live: the hourly job stands down, and Grok\'s best qualifying trade reaches members', async () => {
+    const o = await owner();
+    await setGen(o.cookie, 'grok');
+    t.deps.ai = {} as never;
+    expect(await runSignalJob(t.deps)).toEqual({ outcome: 'grok_live' });
+
+    const snap = (await call('get_market_snapshot')).structuredContent as { rules: { live: boolean; minConfidence: number } };
+    expect(snap.rules).toMatchObject({ live: true, minConfidence: 85 });
+    // below the confidence bar: shadow only
+    const low = await call('submit_report', { signals: [{ ...buy, confidence: 70 }] });
+    expect(low.structuredContent).toMatchObject({ live: { none: expect.stringMatching(/confidence 85/) } });
+    expect(await db.select().from(schema.signals)).toHaveLength(0);
+
+    const r = await call('submit_report', {
+      signals: [
+        { ...buy, pair: 'GBP/USD', entry: 1.2703, stopLoss: 1.2673, takeProfit: 1.2763, confidence: 88 },
+        { ...buy, pair: 'USD/CAD', entry: 1.3603, stopLoss: 1.3573, takeProfit: 1.3663, confidence: 97 }
+      ]
+    });
+    expect(r.structuredContent).toMatchObject({ live: { pair: 'USD/CAD', direction: 'BUY' } });
+    expect(r.content[0]!.text).toMatch(/Sent live to members: BUY USD\/CAD/);
+    const sent = await db.select().from(schema.signals);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ generator: 'grok_bot', status: 'live', pair: 'USD/CAD', confidence: 95 }); // capped to what members see
+    // the gap between member signals still applies
+    const again = await call('submit_report', { signals: [{ ...buy, pair: 'AUD/USD', entry: 0.6602, stopLoss: 0.6572, takeProfit: 0.6662, confidence: 92 }] });
+    expect(again.structuredContent).toMatchObject({ live: { none: expect.stringMatching(/less than 4 hours/) } });
+    expect(await db.select().from(schema.signals)).toHaveLength(1);
   });
 });

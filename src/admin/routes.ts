@@ -9,6 +9,7 @@ import { and, desc, eq, gte, ilike, isNotNull, isNull, or, sql } from 'drizzle-o
 import { Hono } from 'hono';
 import { admins, auditLog, payments, signalOutcomes, signals, subscriptions, users, webhookEvents } from '../db/schema.js';
 import type { Deps } from '../deps.js';
+import { getGenerator } from '../signals/generator.js';
 import type { adminAuth, AdminEnv } from './auth.js';
 
 type Guards = ReturnType<typeof adminAuth>;
@@ -117,6 +118,7 @@ export function adminRoutes(deps: Deps, g: Guards) {
       money,
       jobs: { signalJob, outcomeTracker },
       problems: { failedRenewals7d: failedRenewals, webhookErrors24h: webhookErrors },
+      generator: (await getGenerator(deps.db)).generator,
       activity
     });
   });

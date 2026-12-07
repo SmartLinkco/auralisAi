@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { auditLog, shadowSignals, signalOutcomes, signals } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { setSetting } from '../lib/settings.js';
+import { getGenerator, GROK_READY, grokShadowStats } from '../signals/generator.js';
 import { getStrategy, STRATEGY_BOUNDS, STRATEGY_DEFAULTS, strategySchema } from '../signals/strategy.js';
 import type { adminAuth, AdminEnv } from './auth.js';
 
@@ -93,6 +94,37 @@ export function strategyRoutes(deps: Deps, g: Guards) {
     return c.json({ ok: true, strategy: current, defaults: STRATEGY_DEFAULTS, bounds: STRATEGY_BOUNDS, history });
   });
 
+  // Which generator sends signals to members. Anyone who can see Strategy sees it; only the Owner changes it.
+  app.get('/admin/strategy/generator', g.requireAdmin, g.allow('analyst', 'viewer'), async c => {
+    const grok = deps.grok ?? {};
+    return c.json({
+      ok: true,
+      ...(await getGenerator(db)),
+      grokConfigured: Boolean(grok.webhookUrl && grok.webhookKey && grok.connectorToken),
+      grokStats: await grokShadowStats(db, deps.now()),
+      bar: GROK_READY
+    });
+  });
+
+  app.put('/admin/strategy/generator', g.requireAdmin, g.requireStepUp, async c => {
+    if (c.get('admin').role !== 'owner') return c.json({ ok: false, error: 'forbidden' }, 403);
+    const body = z
+      .object({ generator: z.enum(['engine', 'grok']), reason: z.string().trim().min(5, 'Give a short reason (5+ characters).').max(300) })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ ok: false, error: 'invalid_input', message: body.error.issues[0]?.message }, 400);
+    const before = await getGenerator(db);
+    if (before.generator === body.data.generator) return c.json({ ok: false, error: 'unchanged' }, 400);
+    const grok = deps.grok ?? {};
+    if (body.data.generator === 'grok' && !(grok.webhookUrl && grok.webhookKey && grok.connectorToken)) {
+      return c.json({ ok: false, error: 'not_configured', message: 'Grok research is not fully set up yet (see Grok research → Setup).' }, 400);
+    }
+    const next = { generator: body.data.generator, changedAt: deps.now().toISOString(), reason: body.data.reason };
+    await setSetting(db, 'signal_generator', next, c.get('admin').adminId, deps.now());
+    const stats = await grokShadowStats(db, deps.now());
+    await g.audit(c, 'generator_changed', { from: before.generator, to: next.generator, reason: next.reason, grokStats: stats });
+    return c.json({ ok: true, ...next });
+  });
+
   app.put('/admin/strategy', g.requireAdmin, g.allow('analyst'), g.requireStepUp, async c => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     const why = reason.safeParse(body?.reason);
@@ -139,7 +171,7 @@ export function strategyRoutes(deps: Deps, g: Guards) {
       stopLoss: Number(s.stopLoss),
       takeProfit: Number(s.takeProfit),
       confidence: s.confidence,
-      source: s.generator === 'manual' ? 'manual' : 'pipeline',
+      source: s.generator === 'manual' ? 'manual' : s.generator === 'grok_bot' ? 'grok' : 'pipeline',
       strategyVersion: typeof (s.analysis as { strategyVersion?: unknown } | null)?.strategyVersion === 'number'
         ? ((s.analysis as { strategyVersion: number }).strategyVersion)
         : null,

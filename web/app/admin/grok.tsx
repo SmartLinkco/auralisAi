@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ExternalLink, Play, RefreshCw, X } from 'lucide-react';
+import { ExternalLink, Play, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Spinner } from '@/components/dialog';
 import { adminApi, type GrokState, type Role } from '@/lib/admin';
@@ -98,9 +98,9 @@ export function GrokView({ act, role }: { act: Act; role: Role }) {
 
   const latest = d.reports[0];
   const steps = [
-    { done: d.setup.connector, label: 'Connector token set', hint: 'GROK_CONNECTOR_TOKEN, also added to the Bot as a custom connector' },
-    { done: d.setup.webhook, label: 'Routine webhook set', hint: 'GROK_BOT_WEBHOOK_URL and GROK_BOT_WEBHOOK_KEY' },
-    { done: d.setup.schedule, label: 'Schedule secret set', hint: 'CRON_SECRET; the QStash schedule runs at 07:20, 11:20, 15:20 and 19:20 UTC on weekdays' }
+    { done: d.setup.connector, label: 'Connector token', hint: 'GROK_CONNECTOR_TOKEN' },
+    { done: d.setup.webhook, label: 'Routine webhook', hint: 'GROK_BOT_WEBHOOK_URL and GROK_BOT_WEBHOOK_KEY' },
+    { done: d.setup.schedule, label: 'Schedule', hint: 'Weekdays 07:20, 11:20, 15:20, 19:20 UTC' }
   ];
 
   return (
@@ -109,8 +109,8 @@ export function GrokView({ act, role }: { act: Act; role: Role }) {
         <div>
           <h1>Grok research</h1>
           <p>
-            Your Grok Bot reads news and X, then proposes trades. They&rsquo;re recorded as shadow trades and scored against real
-            prices. Members don&rsquo;t receive them.
+            Your Grok Bot reads news and X, then proposes trades. Each is checked and scored against real prices as a shadow
+            trade; {d.live ? 'while Grok is live, the best qualifying one per run is also sent to members.' : 'members receive none while the hourly engine is live.'}
           </p>
         </div>
         <div className={s.headActions}>
@@ -128,24 +128,23 @@ export function GrokView({ act, role }: { act: Act; role: Role }) {
         {status}
       </p>
 
-      <section className={s.section} aria-labelledby="h-gsetup">
-        <h2 id="h-gsetup">Setup</h2>
-        <ul className={s.list}>
-          {steps.map(x => (
-            <li key={x.label}>
-              <span>
-                {x.done ? <Check size={16} aria-hidden className={s.ok} /> : <X size={16} aria-hidden className={s.bad} />} {x.label}
-                <span className="sr-only">{x.done ? ': done' : ': not yet'}</span>
-              </span>
-              <small>{x.hint}</small>
-            </li>
-          ))}
-          <li>
-            <span>Connector URL for the Bot</span>
-            <small className={s.mono}>{d.setup.endpoint}</small>
+      <ul className={s.status} aria-label="Setup">
+        {steps.map(x => (
+          <li key={x.label} data-tone={x.done ? 'ok' : 'bad'}>
+            <span className={s.statusLabel}>{x.label}</span>
+            <strong>{x.done ? 'Done' : 'Not set'}</strong>
+            <small>{x.hint}</small>
           </li>
-        </ul>
-      </section>
+        ))}
+        <li data-tone="info">
+          <span className={s.statusLabel}>Sends signals to members</span>
+          <strong>{d.live ? 'Yes: Grok is live' : 'No: shadow only'}</strong>
+          <small>Switch the generator in Strategy</small>
+        </li>
+      </ul>
+      <p className={s.endpoint}>
+        Connector URL for the Bot: <code className={s.mono}>{d.setup.endpoint}</code>
+      </p>
 
       <dl className={s.figures}>
         <div className={s.figure}>

@@ -14,6 +14,7 @@ import { auditLog, grokReports, shadowSignals } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { liveJobMinute, refreshGold, triggerGrokBot } from '../integrations/grok.js';
 import { getSetting } from '../lib/settings.js';
+import { getGenerator } from '../signals/generator.js';
 import { isForexClosed } from '../signals/marketData.js';
 import type { adminAuth, AdminEnv } from './auth.js';
 
@@ -40,6 +41,7 @@ export function adminGrokRoutes(deps: Deps, g: Guards) {
       .where(inArray(shadowSignals.status, ['open', 'closed', 'rejected']));
     return c.json({
       ok: true,
+      live: (await getGenerator(db)).generator === 'grok',
       setup: {
         webhook: Boolean(deps.grok?.webhookUrl && deps.grok?.webhookKey),
         connector: Boolean(deps.grok?.connectorToken),

@@ -13,9 +13,12 @@
  * 40+ closed shadow trades over 8+ weeks, average above +0.15 R after costs, better than the
  * current engine, and the owner's approval).
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gte, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { auditLog, grokReports, shadowSignals } from '../db/schema.js';
+import { auditLog, grokReports, shadowSignals, signals } from '../db/schema.js';
+import { deliverSignal } from '../emails/deliverSignal.js';
+import { deliverSignalSms } from '../sms/deliverSms.js';
+import { getGenerator } from '../signals/generator.js';
 import type { Deps } from '../deps.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { RejectedSignal, validateTradeLevels } from '../signals/levels.js';
@@ -58,7 +61,17 @@ export interface Snapshot {
   marketOpen: boolean;
   pairs: PairSnapshot[];
   /** pairs: the ones a trade may be proposed on right now */
-  rules: { minRiskReward: number; maxEntryDistancePct: number; pairs: string[] };
+  rules: {
+    minRiskReward: number;
+    maxEntryDistancePct: number;
+    pairs: string[];
+    /** true when Grok's best qualifying trade is sent to members */
+    live: boolean;
+    /** live only: confidence needed, hours between member signals, pairs members get */
+    minConfidence: number;
+    signalGapHours: number;
+    memberPairs: string[];
+  };
 }
 
 /** Prices and the engine's analysis for the 8 pairs. Costs one Twelve Data credit per pair. */
@@ -81,7 +94,11 @@ export async function buildSnapshot(deps: Deps): Promise<Snapshot> {
     rules: {
       minRiskReward: strategy.minRiskReward,
       maxEntryDistancePct: strategy.maxEntryDistancePct,
-      pairs: [...strategy.pairs, ...(pairs.some(p => p.pair === GOLD) ? [GOLD] : [])]
+      pairs: [...strategy.pairs, ...(pairs.some(p => p.pair === GOLD) ? [GOLD] : [])],
+      live: (await getGenerator(deps.db)).generator === 'grok',
+      minConfidence: strategy.minConfidence,
+      signalGapHours: strategy.signalGapHours,
+      memberPairs: strategy.pairs
     }
   };
   await setSetting(deps.db, 'grok_snapshot', snap, null, now);
@@ -187,6 +204,8 @@ export interface SubmitResult {
   reportId: string;
   accepted: Array<{ pair: string; direction: string; id: string }>;
   rejected: Array<{ pair: string; direction: string; reason: string }>;
+  /** Grok is the live generator: the trade sent to members, or why none was */
+  live?: { signalId: string; pair: string; direction: string; emails: number; sms: number } | { none: string };
 }
 
 /**
@@ -232,7 +251,7 @@ export async function submitReport(deps: Deps, report: GrokReport): Promise<Subm
     };
   });
 
-  return db.transaction(async tx => {
+  const out = await db.transaction(async tx => {
     const [rep] = await tx
       .insert(grokReports)
       .values({ generatedAt, analysis: report.analysis, proposed: report.signals.length, accepted: decided.filter(d => d.ok).length, createdAt: now })
@@ -266,6 +285,63 @@ export async function submitReport(deps: Deps, report: GrokReport): Promise<Subm
     });
     return out;
   });
+
+  if ((await getGenerator(db)).generator !== 'grok' || !out.accepted.length) return out;
+  out.live = await publishLive(deps, out, decided.filter(d => d.ok));
+  return out;
+}
+
+/**
+ * Grok is live: the most confident accepted trade that also meets the member rules is saved as a
+ * member signal and delivered like any other. At most one per report; the rest stay in shadow.
+ */
+async function publishLive(
+  deps: Deps,
+  out: SubmitResult,
+  ok: Array<{ s: GrokReport['signals'][number]; check: Record<string, unknown> }>
+): Promise<NonNullable<SubmitResult['live']>> {
+  const { db } = deps;
+  const now = deps.now();
+  const strategy = await getStrategy(db);
+  const [recent] = await db
+    .select({ at: signals.createdAt })
+    .from(signals)
+    .where(and(eq(signals.type, 'signal'), sql`${signals.status} <> 'rejected'`, gte(signals.createdAt, new Date(now.getTime() - strategy.signalGapHours * 3600e3))))
+    .limit(1);
+  if (recent) return { none: `A signal was sent less than ${strategy.signalGapHours} hours ago; these stay in shadow.` };
+  const eligible = ok
+    .filter(d => (strategy.pairs as string[]).includes(d.s.pair))
+    .filter(d => (d.s.confidence ?? 0) >= strategy.minConfidence)
+    .sort((a, b) => (b.s.confidence ?? 0) - (a.s.confidence ?? 0));
+  const best = eligible[0];
+  if (!best) return { none: `No trade had confidence ${strategy.minConfidence} or more on a member pair (gold stays in shadow); these stay in shadow.` };
+  const shadowId = out.accepted.find(a => a.pair === best.s.pair)?.id ?? null;
+  const [saved] = await db
+    .insert(signals)
+    .values({
+      type: 'signal',
+      pair: best.s.pair,
+      direction: best.s.direction,
+      entry: String(best.s.entry),
+      stopLoss: String(best.s.stopLoss),
+      takeProfit: String(best.s.takeProfit),
+      confidence: Math.min(best.s.confidence ?? 0, strategy.maxShownConfidence),
+      insight: best.s.reason.slice(0, 2000),
+      generator: 'grok_bot',
+      status: 'live',
+      createdAt: now,
+      analysis: { grok: true, reportId: out.reportId, shadowId, ...best.check }
+    })
+    .returning({ id: signals.id });
+  const delivery = await deliverSignal(deps, saved!.id);
+  const sms = await deliverSignalSms(deps, saved!.id);
+  await db.insert(auditLog).values({
+    action: 'grok_signal',
+    details: { signalId: saved!.id, reportId: out.reportId, pair: best.s.pair, direction: best.s.direction, emails: delivery.sent, emailFailed: delivery.failed, sms: sms.sent, smsFailed: sms.failed }
+  });
+  if (delivery.failed) await deps.alert('signal_email_failed', `${delivery.failed} emails of a Grok signal failed to send`, { ...delivery });
+  if (sms.failed) await deps.alert('signal_sms_failed', `${sms.failed} SMS of a Grok signal failed: ${sms.error ?? 'unknown error'}`, { ...sms });
+  return { signalId: saved!.id, pair: best.s.pair, direction: best.s.direction, emails: delivery.sent, sms: sms.sent };
 }
 
 /* ---------- starting the routine ---------- */

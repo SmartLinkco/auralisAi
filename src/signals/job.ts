@@ -23,6 +23,7 @@ import { RejectedSignal, validateTradeLevels } from './levels.js';
 import { isForexClosed } from './marketData.js';
 import { getStrategy } from './strategy.js';
 import { analysePair, confirmSetup, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc.js';
+import { getGenerator } from './generator.js';
 import { TIPS } from './tips.js';
 
 export const MAX_DATA_AGE_HOURS = 3;
@@ -30,6 +31,8 @@ const MIN_CANDLES = 200;
 
 export type JobResult =
   | { outcome: 'not_configured' | 'locked' | 'recent_signal' }
+  /** the Grok Bot is the live generator (Strategy): this job publishes nothing */
+  | { outcome: 'grok_live' }
   | { outcome: 'failed'; stage: 'market_data' | 'ai'; reason: string }
   | {
       outcome: 'would_publish';
@@ -75,6 +78,11 @@ export async function runSignalJob(
   const { db, marketData, ai } = deps;
   const dryRun = opts.dryRun ?? false;
   if (!marketData || !ai) return { outcome: 'not_configured' };
+
+  if (!dryRun && (await getGenerator(db)).generator === 'grok') {
+    await db.insert(auditLog).values({ action: 'signal_job', details: { outcome: 'grok_live' } });
+    return { outcome: 'grok_live' };
+  }
 
   if (!dryRun) {
     const lock = await deps.limiter.hit('lock:signal-job', 1, 600);

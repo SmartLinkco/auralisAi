@@ -15,6 +15,7 @@ export const OUTCOME_TEXT: Record<string, string> = {
   rejected: 'Setup failed the checks',
   ai_declined: 'Review declined the setup',
   recent_signal: 'Skipped: signal sent recently',
+  grok_live: 'Skipped: Grok is the live generator',
   locked: 'Skipped: a run was in progress',
   market_closed: 'Market closed',
   paused: 'Skipped: paused',

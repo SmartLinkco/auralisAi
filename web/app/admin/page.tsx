@@ -84,17 +84,19 @@ export default function AdminPage() {
   }
 
   const role = me.admin.role;
-  const nav: Array<{ id: Section; label: string; icon: React.ReactNode; roles: Role[] }> = [
-    { id: 'overview', label: 'Overview', icon: <LayoutGrid size={18} aria-hidden />, roles: ['owner', 'support', 'analyst', 'finance', 'viewer'] },
-    { id: 'members', label: 'Members', icon: <Users size={18} aria-hidden />, roles: ['owner', 'support', 'finance', 'viewer'] },
-    { id: 'signals', label: 'Signals', icon: <LineChart size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'] },
-    { id: 'publish', label: 'Publish', icon: <Send size={18} aria-hidden />, roles: ['owner', 'analyst'] },
-    { id: 'strategy', label: 'Strategy', icon: <SlidersHorizontal size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'] },
-    { id: 'record', label: 'Track record', icon: <BarChart3 size={18} aria-hidden />, roles: ['owner', 'analyst', 'finance', 'viewer'] },
-    { id: 'grok', label: 'Grok research', icon: <Bot size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'] },
-    { id: 'team', label: 'Team', icon: <UserCog size={18} aria-hidden />, roles: ['owner'] }
+  const nav: Array<{ id: Section; label: string; icon: React.ReactNode; roles: Role[]; group: string }> = [
+    { id: 'overview', label: 'Overview', icon: <LayoutGrid size={18} aria-hidden />, roles: ['owner', 'support', 'analyst', 'finance', 'viewer'], group: 'Monitor' },
+    { id: 'members', label: 'Members', icon: <Users size={18} aria-hidden />, roles: ['owner', 'support', 'finance', 'viewer'], group: 'People' },
+    { id: 'signals', label: 'Signals', icon: <LineChart size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'], group: 'Signals' },
+    { id: 'publish', label: 'Publish', icon: <Send size={18} aria-hidden />, roles: ['owner', 'analyst'], group: 'Signals' },
+    { id: 'strategy', label: 'Strategy', icon: <SlidersHorizontal size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'], group: 'Signals' },
+    { id: 'record', label: 'Track record', icon: <BarChart3 size={18} aria-hidden />, roles: ['owner', 'analyst', 'finance', 'viewer'], group: 'Monitor' },
+    { id: 'grok', label: 'Grok research', icon: <Bot size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'], group: 'Signals' },
+    { id: 'team', label: 'Team', icon: <UserCog size={18} aria-hidden />, roles: ['owner'], group: 'People' }
   ];
-  const visible = nav.filter(n => n.roles.includes(role));
+  const ORDER: Section[] = ['overview', 'record', 'signals', 'publish', 'strategy', 'grok', 'members', 'team'];
+  const visible = nav.filter(n => n.roles.includes(role)).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const groups = [...new Set(visible.map(n => n.group))].map(name => ({ name, items: visible.filter(n => n.group === name) }));
 
   return (
     <div className={s.app}>
@@ -117,20 +119,27 @@ export default function AdminPage() {
         </button>
         <div id="admin-menu" className={s.menuPanel}>
         <nav className={s.nav} aria-label="Admin">
-          {visible.map(n => (
-            <button
-              key={n.id}
-              type="button"
-              aria-current={section === n.id ? 'page' : undefined}
-              onClick={() => {
-                setSection(n.id);
-                setMenu(false);
-                window.scrollTo({ top: 0 });
-              }}
-            >
-              {n.icon}
-              {n.label}
-            </button>
+          {groups.map(group => (
+            <div key={group.name} className={s.navGroup} role="group" aria-labelledby={`nav-${group.name}`}>
+              <span id={`nav-${group.name}`} className={s.navLabel}>
+                {group.name}
+              </span>
+              {group.items.map(n => (
+                <button
+                  key={n.id}
+                  type="button"
+                  aria-current={section === n.id ? 'page' : undefined}
+                  onClick={() => {
+                    setSection(n.id);
+                    setMenu(false);
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  {n.icon}
+                  {n.label}
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <div className={s.who}>
@@ -252,11 +261,13 @@ function StepUpDialog({ open, onDone }: { open: boolean; onDone: (ok: boolean) =
 /* ---------- overview ---------- */
 
 
-function jobLine(run: JobRun | null, everyMinutes: number, onlyWhenOpen: boolean) {
-  if (!run) return { text: 'No runs recorded yet', tone: s.warnTxt };
+type Tone = 'ok' | 'warn' | 'bad' | 'info';
+
+function jobLine(run: JobRun | null, everyMinutes: number, onlyWhenOpen: boolean): { text: string; tone: Tone } {
+  if (!run) return { text: 'No runs recorded yet', tone: 'warn' };
   const late = Date.now() - new Date(run.at).getTime() > (everyMinutes + 15) * 60_000;
   const failed = run.details?.outcome === 'failed';
-  const tone = failed ? s.bad : late && (!onlyWhenOpen || marketOpen(new Date())) ? s.warnTxt : s.ok;
+  const tone: Tone = failed ? 'bad' : late && (!onlyWhenOpen || marketOpen(new Date())) ? 'warn' : 'ok';
   const outcome = typeof run.details?.outcome === 'string' ? OUTCOME_TEXT[run.details.outcome] ?? String(run.details.outcome) : 'Ran';
   return { text: `${outcome} · ${ago(run.at)}`, tone };
 }
@@ -309,50 +320,43 @@ function OverviewView({ role, act }: { role: Role; act: Act }) {
         </button>
       </div>
 
-      <section className={s.section} aria-labelledby="h-members">
-        <h2 id="h-members">Members</h2>
-        <dl className={s.figures}>
-          <div className={s.figure}>
-            <dd>{data.members.total.toLocaleString('en-GH')}</dd>
-            <dt>Active accounts</dt>
-            <small>{data.members.new7d} new in 7 days</small>
-          </div>
-          <div className={s.figure}>
-            <dd>{data.members.premium.toLocaleString('en-GH')}</dd>
-            <dt>Premium now</dt>
-            <small>{data.members.total ? Math.round((data.members.premium / data.members.total) * 100) : 0}% of accounts</small>
-          </div>
-          <div className={s.figure}>
-            <dd>{data.members.free.toLocaleString('en-GH')}</dd>
-            <dt>Free</dt>
-          </div>
-        </dl>
-      </section>
-
-      {data.money ? (
-        <section className={s.section} aria-labelledby="h-money">
-          <div className={s.sectionHead}>
-            <h2 id="h-money">Revenue</h2>
-            <span>Successful GHS payments</span>
-          </div>
-          <div className={s.split}>
-            <dl className={s.figures}>
-              <div className={s.figure}>
-                <dd>GHS {ghs(data.money.monthGhs)}</dd>
-                <dt>This month</dt>
-                <small>{data.money.monthPayments} payments</small>
-              </div>
-              <div className={s.figure}>
-                <dd>GHS {ghs(data.money.last30Ghs)}</dd>
-                <dt>Last 30 days</dt>
-              </div>
-            </dl>
-            <RevenueBars byDay={data.money.byDay} />
-          </div>
-        </section>
-      ) : null}
+      <ul className={s.status} aria-label="System status">
+        {[
+          { label: 'Sending signals', value: data.generator === 'grok' ? 'Grok Bot' : 'Hourly engine', hint: 'Change it in Strategy', tone: 'info' as Tone },
+          { label: 'Signal job', value: signalJob.text, hint: data.generator === 'grok' ? 'Stands down while Grok sends signals' : 'Runs at :05 while the market is open', tone: signalJob.tone },
+          { label: 'Outcome tracker', value: tracker.text, hint: 'Scores open signals at :35', tone: tracker.tone },
+          { label: 'Card renewals', value: `${data.problems.failedRenewals7d} failed in 7 days`, hint: 'Paystack subscriptions', tone: (data.problems.failedRenewals7d ? 'warn' : 'ok') as Tone },
+          { label: 'Paystack webhooks', value: `${data.problems.webhookErrors24h} errors in 24 h`, hint: 'Payment confirmations', tone: (data.problems.webhookErrors24h ? 'bad' : 'ok') as Tone }
+        ].map(x => (
+          <li key={x.label} data-tone={x.tone}>
+            <span className={s.statusLabel}>{x.label}</span>
+            <strong>{x.value}</strong>
+            <small>{x.hint}</small>
+          </li>
+        ))}
+      </ul>
 
       <div className={s.split}>
+        <section className={s.section} aria-labelledby="h-members">
+          <h2 id="h-members">Members</h2>
+          <dl className={s.figures}>
+            <div className={s.figure}>
+              <dd>{data.members.total.toLocaleString('en-GH')}</dd>
+              <dt>Active accounts</dt>
+              <small>{data.members.new7d} new in 7 days</small>
+            </div>
+            <div className={s.figure}>
+              <dd className={s.accentNum}>{data.members.premium.toLocaleString('en-GH')}</dd>
+              <dt>Premium now</dt>
+              <small>{data.members.total ? Math.round((data.members.premium / data.members.total) * 100) : 0}% of accounts</small>
+            </div>
+            <div className={s.figure}>
+              <dd>{data.members.free.toLocaleString('en-GH')}</dd>
+              <dt>Free</dt>
+            </div>
+          </dl>
+        </section>
+
         <section className={s.section} aria-labelledby="h-signals">
           <div className={s.sectionHead}>
             <h2 id="h-signals">Signals</h2>
@@ -361,12 +365,8 @@ function OverviewView({ role, act }: { role: Role; act: Act }) {
           <dl className={s.figures}>
             <div className={s.figure}>
               <dd>{data.signals.today}</dd>
-              <dt>Published today</dt>
-              <small>{data.signals.checksWithoutSignalToday} checks found nothing</small>
-            </div>
-            <div className={s.figure}>
-              <dd>{data.signals.open}</dd>
-              <dt>Open now</dt>
+              <dt>Sent today</dt>
+              <small>{data.signals.open} open now</small>
             </div>
             <div className={s.figure}>
               <dd>{winRate === null ? '—' : `${winRate}%`}</dd>
@@ -382,34 +382,34 @@ function OverviewView({ role, act }: { role: Role; act: Act }) {
                 {Math.round(pips * 10) / 10}
               </dd>
               <dt>Net pips</dt>
+              <small>{data.signals.checksWithoutSignalToday} checks found nothing today</small>
             </div>
           </dl>
         </section>
-
-        <section className={s.section} aria-labelledby="h-health">
-          <h2 id="h-health">Health</h2>
-          <ul className={s.list}>
-            <li>
-              <span>Signal job</span>
-              <span className={signalJob.tone}>{signalJob.text}</span>
-              <small>Runs at :05 past each hour while the forex market is open.</small>
-            </li>
-            <li>
-              <span>Outcome tracker</span>
-              <span className={tracker.tone}>{tracker.text}</span>
-              <small>Checks open signals for take profit or stop loss at :35.</small>
-            </li>
-            <li>
-              <span>Failed card renewals</span>
-              <span className={data.problems.failedRenewals7d ? s.warnTxt : s.ok}>{data.problems.failedRenewals7d} in 7 days</span>
-            </li>
-            <li>
-              <span>Paystack webhook errors</span>
-              <span className={data.problems.webhookErrors24h ? s.bad : s.ok}>{data.problems.webhookErrors24h} in 24 h</span>
-            </li>
-          </ul>
-        </section>
       </div>
+
+      {data.money ? (
+        <section className={s.section} aria-labelledby="h-money">
+          <div className={s.sectionHead}>
+            <h2 id="h-money">Revenue</h2>
+            <span>Successful GHS payments</span>
+          </div>
+          <div className={s.revenue}>
+            <dl className={s.figures}>
+              <div className={s.figure}>
+                <dd>GHS {ghs(data.money.monthGhs)}</dd>
+                <dt>This month</dt>
+                <small>{data.money.monthPayments} payments</small>
+              </div>
+              <div className={s.figure}>
+                <dd>GHS {ghs(data.money.last30Ghs)}</dd>
+                <dt>Last 30 days</dt>
+              </div>
+            </dl>
+            <RevenueBars byDay={data.money.byDay} />
+          </div>
+        </section>
+      ) : null}
 
       {role === 'owner' ? (
         <section className={s.section} aria-labelledby="h-activity">

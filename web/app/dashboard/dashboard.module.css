@@ -897,3 +897,95 @@
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   Hierarchy pass (Dec 2026): the open signal is the focus; one accent (the
+   link indigo) marks where you are; the broker card supports, not competes.
+   ========================================================================== */
+
+.app {
+  --accent: var(--link);
+  --accent-bg: color-mix(in srgb, var(--link) 9%, var(--surface));
+}
+
+.nav button svg {
+  color: var(--ink-3);
+}
+
+.nav button[aria-current='page'] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.nav button[aria-current='page'] svg {
+  color: var(--accent);
+}
+
+.panel {
+  box-shadow: var(--shadow-sm);
+}
+
+.signalsGrid {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+}
+
+.detail {
+  box-shadow: var(--shadow-md);
+}
+
+.row[aria-pressed='true'] {
+  background: var(--accent-bg);
+}
+
+.bar span {
+  background: var(--accent);
+}
+
+/* broker card: a light, compact strip; the yellow Exness button carries the brand */
+.broker,
+[data-theme='dark'] .broker {
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+
+.brokerLogo {
+  width: 64px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+.brokerText h2 {
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.brokerText p {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.brokerNote {
+  color: var(--ink-3);
+}
+
+.brokerActions :global(.btn-ghost) {
+  color: var(--ink);
+}
+
+.brokerActions :global(.btn-ghost:hover) {
+  background: var(--surface-2);
+}
+
+.brokerClose {
+  color: var(--ink-3);
+}
+
+@media (max-width: 900px) {
+  .signalsGrid {
+    grid-template-columns: 1fr;
+  }
+}
