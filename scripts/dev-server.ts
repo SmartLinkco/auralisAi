@@ -138,6 +138,14 @@ const deps: Deps = {
   alert: async (kind, summary) => console.log(`[alert] ${kind}: ${summary}`),
   paystack,
   appUrl: ORIGIN,
+  // fixed sample prices so manual signals can be previewed locally (no real market data here)
+  marketData: {
+    hourly: async pairs => {
+      const px: Record<string, number> = { 'EUR/USD': 1.1, 'GBP/USD': 1.27, 'USD/JPY': 150, 'GBP/JPY': 190, 'AUD/USD': 0.66, 'USD/CAD': 1.36, 'EUR/JPY': 165, 'AUD/JPY': 99 };
+      return Object.fromEntries(pairs.map(p => [p, [{ time: new Date(), open: px[p]!, high: px[p]!, low: px[p]!, close: px[p]! }]]));
+    }
+  },
+  sms: { send: async (to, body) => (console.log(`[sms] to ${to.length}: ${body}`), {}) },
   enquiryTo: 'sales@localhost',
   secret: 'local-dev-secret-not-for-production',
   secureCookies: false,

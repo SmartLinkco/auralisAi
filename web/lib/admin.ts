@@ -111,7 +111,32 @@ export interface SignalsState {
   }>;
 }
 
+export const PAIRS = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'GBP/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'AUD/JPY'] as const;
+
+export type PublishInput =
+  | {
+      type: 'signal';
+      pair: string;
+      direction: 'BUY' | 'SELL';
+      entry: number;
+      stopLoss: number;
+      takeProfit: number;
+      confidence: number | null;
+      insight: string;
+    }
+  | { type: 'tip'; title: string; intro: string; points: string[] };
+
+export interface PublishPreview {
+  check: { livePrice: number; distancePct: number; riskReward: string; stopLossPips: number; takeProfitPips: number } | null;
+  email: { subject: string; html: string; text: string };
+  sms: string | null;
+  audience: { emailPremium: number; emailFree: number; freeSkipped: number; sms: number; smsConfigured: boolean };
+  recentSignal: { at: string; pair: string | null; generator: string } | null;
+}
+
 const ADMIN_MESSAGES: Record<string, string> = {
+  duplicate: 'This was already sent.',
+  no_price: "Couldn't get the live price. Try again in a minute.",
   grant_limit: 'Support can give up to 7 days. Ask the Owner for longer.',
   not_active: 'This account is suspended or deleted, so it cannot log in.',
   cooldown: 'A code was sent less than a minute ago. Wait a moment and try again.',
@@ -155,7 +180,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   const generic = messageFor(error, data);
   // the member wording for invalid_code talks about emails; keep it for the email step
   const message =
-    typeof data.message === 'string' && error === 'invalid_input'
+    typeof data.message === 'string' && ['invalid_input', 'rejected', 'market_closed', 'no_price', 'not_configured'].includes(error)
       ? data.message
       : (error === 'invalid_code' && 'attemptsLeft' in data) || !(error in ADMIN_MESSAGES)
         ? generic
@@ -191,6 +216,12 @@ export const adminApi = {
   runSignals: () => call<{ result: { outcome: string; pair?: string; reason?: string } }>('/admin/signals/run', { method: 'POST' }),
   setPaused: (pause: boolean, reason: string) => call<object>(`/admin/signals/${pause ? 'pause' : 'resume'}`, { body: { reason } }),
   cancelSignal: (id: string, reason: string) => call<object>(`/admin/signals/${id}/cancel`, { body: { reason } }),
+  previewPublish: (body: PublishInput) => call<PublishPreview>('/admin/publish/preview', { body }),
+  publish: (body: PublishInput, key: string) =>
+    call<{ signalId: string; delivery: { sent: number; failed: number; skippedFreeLimit: number }; sms: { sent: number; failed: number } | null }>(
+      '/admin/publish',
+      { body: { ...body, key } }
+    ),
   resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' })
 };
 

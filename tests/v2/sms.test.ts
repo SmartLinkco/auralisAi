@@ -77,7 +77,7 @@ describe('normalizePhone', () => {
 describe('signalSms', () => {
   it('fits one 160-character plain segment with levels, a warning and the dashboard', () => {
     const s = signalSms({ pair: 'EUR/JPY', direction: 'SELL', entry: '174.07600', stopLoss: '174.16000', takeProfit: '173.46700', confidence: 92 }, 'https://auralis.thetradinghouracademy.live');
-    expect(s).toBe('Auralis SELL EUR/JPY @174.076 SL 174.16 TP 173.467 Conf 92%. Not advice; trade at your own risk. auralis.thetradinghouracademy.live/dashboard.html');
+    expect(s).toBe('Auralis SELL EUR/JPY @174.076 SL 174.16 TP 173.467 Conf 92%. Not advice; trade at your own risk. auralis.thetradinghouracademy.live/dashboard');
     expect(s.length).toBeLessThanOrEqual(160);
     expect(s).toMatch(/^[\x20-\x7e]+$/);
   });

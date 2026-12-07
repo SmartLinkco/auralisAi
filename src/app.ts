@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { log } from './lib/observe.js';
 import { accountRoutes } from './account/routes.js';
 import { adminAuth } from './admin/auth.js';
+import { manualRoutes } from './admin/manual.js';
 import { memberRoutes } from './admin/members.js';
 import { adminRoutes } from './admin/routes.js';
 import { adminSignalRoutes } from './admin/signals.js';
@@ -77,6 +78,7 @@ export function createApp(deps: Deps) {
   app.route('/', adminRoutes(deps, admin));
   app.route('/', memberRoutes(deps, admin));
   app.route('/', adminSignalRoutes(deps, admin));
+  app.route('/', manualRoutes(deps, admin));
 
   app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
   app.onError(async (err, c) => {

@@ -605,6 +605,253 @@
   max-width: 62ch;
 }
 
+/* ---------- publish ---------- */
+
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.segmented button {
+  min-height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.publish {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-7);
+  align-items: start;
+}
+
+.composer {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: end;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.monoInput {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dirPick {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dirPick legend {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.dirPick label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font-weight: 650;
+  font-size: 0.875rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.dirPick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dirPick label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dirPick label[data-dir='BUY']:has(input:checked) {
+  border-color: var(--buy);
+  background: var(--buy-bg);
+  color: var(--buy);
+}
+
+.dirPick label[data-dir='SELL']:has(input:checked) {
+  border-color: var(--sell);
+  background: var(--sell-bg);
+  color: var(--sell);
+}
+
+.calc {
+  margin-top: -4px;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.calc b {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.calc b.ok {
+  color: var(--buy);
+}
+
+.calc b.bad {
+  color: var(--sell);
+}
+
+.points {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.points legend {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.pointRow {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.previewPane {
+  position: sticky;
+  top: var(--s-5);
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.previewPane h2 {
+  font-size: 1.0625rem;
+  font-weight: 640;
+}
+
+.checks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.checks li {
+  list-style: none;
+}
+
+.warnNote {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.875rem;
+}
+
+.audience {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.audience > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.audience dt {
+  color: var(--ink-2);
+}
+
+.audience dd {
+  margin: 0;
+}
+
+.smsPreview,
+.emailFrame {
+  display: grid;
+  gap: 6px;
+}
+
+.smsPreview span,
+.emailFrame > span {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.emailFrame b {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+.smsPreview p {
+  padding: 12px 14px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--surface-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* the email renders on its own white page, as in a mail app */
+.emailFrame iframe {
+  width: 100%;
+  height: 460px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: #fff;
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 900px) {
@@ -696,5 +943,17 @@
 
   .dayChoices {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .publish {
+    grid-template-columns: 1fr;
+  }
+
+  .previewPane {
+    position: static;
+  }
+
+  .grid3 {
+    grid-template-columns: 1fr;
   }
 }
