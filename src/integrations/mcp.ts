@@ -15,6 +15,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
+import { auditLog } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { buildSnapshot, GROK_PAIRS, liveJobMinute, recentSnapshot, refreshGold, reportSchema, submitReport, triggerGrokBot } from './grok.js';
 
@@ -22,7 +23,7 @@ const digest = (v: string) => createHash('sha256').update(v).digest();
 const sameSecret = (header: string | undefined, secret: string | undefined) =>
   Boolean(secret) && timingSafeEqual(digest(header ?? ''), digest(`Bearer ${secret}`));
 
-const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_BODY = 200_000;
 
 const TOOLS = [
@@ -168,10 +169,20 @@ export function grokRoutes(deps: Deps) {
     }
   }
 
+  /** What the Bot sent, for diagnosing the connection: never the token or the arguments. */
+  const trace = (details: Record<string, unknown>) =>
+    deps.db
+      .insert(auditLog)
+      .values({ action: 'grok_mcp', details })
+      .catch(() => undefined);
+
   app.post('/integrations/grok/mcp', async c => {
     const token = deps.grok?.connectorToken;
     if (!token) return c.json({ ok: false, error: 'not_configured' }, 503);
-    if (!sameSecret(c.req.header('authorization'), token)) {
+    const auth = c.req.header('authorization');
+    if (!sameSecret(auth, token)) {
+      const why = !auth ? 'no Authorization header' : /^bearer\s+bearer\s/i.test(auth) ? '"Bearer" written twice' : !/^bearer\s/i.test(auth) ? 'not a Bearer header' : 'wrong token';
+      await trace({ refused: why, accept: c.req.header('accept') ?? null, agent: c.req.header('user-agent')?.slice(0, 120) ?? null });
       c.header('WWW-Authenticate', 'Bearer');
       return c.json({ ok: false, error: 'unauthorized' }, 401);
     }
@@ -188,6 +199,14 @@ export function grokRoutes(deps: Deps) {
     const batch = Array.isArray(body);
     const messages = (batch ? body : [body]) as Rpc[];
     if (!messages.length || messages.length > 10) return c.json(err(null, -32600, 'Invalid request'), 400);
+    await trace({
+      methods: messages.map(m => (m && typeof m === 'object' ? String(m.method ?? '?') : '?')),
+      tool: messages.find(m => m?.method === 'tools/call')?.params?.name ?? null,
+      protocol: messages.find(m => m?.method === 'initialize')?.params?.protocolVersion ?? c.req.header('mcp-protocol-version') ?? null,
+      client: (messages.find(m => m?.method === 'initialize')?.params?.clientInfo as { name?: string } | undefined)?.name ?? null,
+      accept: c.req.header('accept') ?? null,
+      session: Boolean(c.req.header('mcp-session-id'))
+    });
     const replies = [];
     for (const m of messages) {
       const r = await handle(m && typeof m === 'object' ? m : {});
@@ -198,7 +217,12 @@ export function grokRoutes(deps: Deps) {
   });
 
   // No server-initiated stream: this server only answers requests.
-  app.on(['GET', 'DELETE'], '/integrations/grok/mcp', c => c.json({ ok: false, error: 'method_not_allowed' }, 405));
+  app.on(['GET', 'DELETE'], '/integrations/grok/mcp', async c => {
+    if (deps.grok?.connectorToken && sameSecret(c.req.header('authorization'), deps.grok.connectorToken)) {
+      await trace({ methods: [c.req.method], accept: c.req.header('accept') ?? null });
+    }
+    return c.json({ ok: false, error: 'method_not_allowed' }, 405);
+  });
 
   app.on(['GET', 'POST'], '/cron/grok', async c => {
     if (!deps.cronSecret) return c.json({ ok: false, error: 'cron_not_configured' }, 503);
