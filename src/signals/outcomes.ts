@@ -132,7 +132,9 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
     let candles: Record<string, Candle[]>;
     try {
       // one request for member and shadow signals together (Twelve Data: 8 credits a minute)
-      candles = await deps.marketData.hourly([...new Set([...open, ...shadow].map(s => s.pair))]);
+      // at most 8 symbols (the per-minute limit), members' pairs first; any shadow pair left out
+      // is checked on a later run (outcomes are decided from all candles since publication)
+      candles = await deps.marketData.hourly([...new Set([...open, ...shadow].map(s => s.pair))].slice(0, 8));
     } catch (err) {
       return { outcome: 'failed', reason: err instanceof Error ? err.message : String(err) };
     }

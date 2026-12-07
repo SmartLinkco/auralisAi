@@ -26,6 +26,15 @@ import { getStrategy } from '../signals/strategy.js';
 /** A snapshot is reused for this long: the Bot works within minutes of the trigger. */
 export const SNAPSHOT_MAX_AGE_MIN = 20;
 
+/**
+ * Gold is researched in shadow only (members' engine keeps the 8 forex pairs). The free Twelve
+ * Data plan allows 8 symbols a minute and the forex pairs use all 8, so gold is fetched on its own
+ * a few minutes earlier (/cron/grok-gold) and reused while its hourly close is current.
+ */
+export const GOLD = 'XAU/USD';
+export const GROK_PAIRS = [...PAIRS, GOLD] as const;
+const GOLD_MAX_AGE_MIN = 90;
+
 export interface PairSnapshot {
   pair: string;
   price: number;
@@ -48,6 +57,7 @@ export interface Snapshot {
   at: string;
   marketOpen: boolean;
   pairs: PairSnapshot[];
+  /** pairs: the ones a trade may be proposed on right now */
   rules: { minRiskReward: number; maxEntryDistancePct: number; pairs: string[] };
 }
 
@@ -59,34 +69,60 @@ export async function buildSnapshot(deps: Deps): Promise<Snapshot> {
   const candles = await deps.marketData.hourly(PAIRS);
   const pairs: PairSnapshot[] = [];
   for (const pair of PAIRS) {
-    const h1 = (candles[pair] ?? []).filter(c => !isForexClosed(c.time));
-    if (h1.length < 200) continue;
-    const a = analysePair(pair, h1);
-    const q = qualifyingDirection(a);
-    pairs.push({
-      pair,
-      price: a.price,
-      priceTime: a.asOf.toISOString(),
-      h4Trend: a.h4.trend,
-      d1Trend: a.d1.trend,
-      zone: a.pd?.zone ?? null,
-      rangePosition: a.pd?.position ?? null,
-      recentLiquiditySweep: a.liquidity.recentSweep,
-      bullishOrderBlocksNearPrice: a.orderBlocks.bullish.length,
-      bearishOrderBlocksNearPrice: a.orderBlocks.bearish.length,
-      engineSetupScore: scoreSetup(a),
-      engineDirection: q.direction,
-      engineNote: q.reason
-    });
+    const p = readPair(pair, candles[pair] ?? []);
+    if (p) pairs.push(p);
   }
+  const gold = await getSetting<{ at: string; pair: PairSnapshot } | null>(deps.db, 'grok_gold', null);
+  if (gold && now.getTime() - new Date(gold.at).getTime() <= GOLD_MAX_AGE_MIN * 60_000) pairs.push(gold.pair);
   const snap: Snapshot = {
     at: now.toISOString(),
     marketOpen: !isForexClosed(now),
     pairs,
-    rules: { minRiskReward: strategy.minRiskReward, maxEntryDistancePct: strategy.maxEntryDistancePct, pairs: strategy.pairs }
+    rules: {
+      minRiskReward: strategy.minRiskReward,
+      maxEntryDistancePct: strategy.maxEntryDistancePct,
+      pairs: [...strategy.pairs, ...(pairs.some(p => p.pair === GOLD) ? [GOLD] : [])]
+    }
   };
   await setSetting(deps.db, 'grok_snapshot', snap, null, now);
   return snap;
+}
+
+function readPair(pair: string, candles: Parameters<typeof analysePair>[1]): PairSnapshot | null {
+  const h1 = candles.filter(c => !isForexClosed(c.time));
+  if (h1.length < 200) return null;
+  const a = analysePair(pair, h1);
+  const q = qualifyingDirection(a);
+  return {
+    pair,
+    price: a.price,
+    priceTime: a.asOf.toISOString(),
+    h4Trend: a.h4.trend,
+    d1Trend: a.d1.trend,
+    zone: a.pd?.zone ?? null,
+    rangePosition: a.pd?.position ?? null,
+    recentLiquiditySweep: a.liquidity.recentSweep,
+    bullishOrderBlocksNearPrice: a.orderBlocks.bullish.length,
+    bearishOrderBlocksNearPrice: a.orderBlocks.bearish.length,
+    engineSetupScore: scoreSetup(a),
+    engineDirection: q.direction,
+    engineNote: q.reason
+  };
+}
+
+/** Fetches gold on its own (1 credit) and keeps its reading for the next snapshots. */
+export async function refreshGold(deps: Deps): Promise<{ outcome: 'done'; price: number } | { outcome: 'skipped' | 'failed'; reason: string }> {
+  if (!deps.marketData) return { outcome: 'skipped', reason: 'market data not configured' };
+  if (isForexClosed(deps.now())) return { outcome: 'skipped', reason: 'market closed' };
+  try {
+    const candles = await deps.marketData.hourly([GOLD]);
+    const p = readPair(GOLD, candles[GOLD] ?? []);
+    if (!p) return { outcome: 'failed', reason: 'not enough gold candles' };
+    await setSetting(deps.db, 'grok_gold', { at: deps.now().toISOString(), pair: p }, null, deps.now());
+    return { outcome: 'done', price: p.price };
+  } catch (err) {
+    return { outcome: 'failed', reason: String(err).slice(0, 200) };
+  }
 }
 
 /** The last snapshot if recent enough, else null. */
@@ -104,7 +140,7 @@ export const liveJobMinute = (d: Date) => {
 
 /* ---------- the report ---------- */
 
-const pair = z.enum(PAIRS);
+const pair = z.enum(GROK_PAIRS);
 const shortText = (max: number) => z.string().trim().max(max);
 const url = z
   .string()
@@ -128,7 +164,7 @@ export const reportSchema = z.object({
         sources: z.array(z.object({ url, at: shortText(40).optional(), title: shortText(200).optional() })).max(10).default([])
       })
     )
-    .max(PAIRS.length)
+    .max(GROK_PAIRS.length)
     .default([]),
   signals: z
     .array(
@@ -142,7 +178,7 @@ export const reportSchema = z.object({
         reason: shortText(2000).default('')
       })
     )
-    .max(PAIRS.length)
+    .max(GROK_PAIRS.length)
     .default([])
 });
 export type GrokReport = z.infer<typeof reportSchema>;
@@ -173,7 +209,7 @@ export async function submitReport(deps: Deps, report: GrokReport): Promise<Subm
   const decided = report.signals.map(s => {
     const reject = (reason: string) => ({ s, ok: false as const, reason });
     if (isForexClosed(now)) return reject('The forex market is closed.');
-    if (!strategy.pairs.includes(s.pair)) return reject(`${s.pair} is switched off in the strategy settings.`);
+    if (s.pair !== GOLD && !strategy.pairs.includes(s.pair)) return reject(`${s.pair} is switched off in the strategy settings.`);
     if (open.has(s.pair)) return reject(`A shadow trade on ${s.pair} is still open.`);
     let levels: ReturnType<typeof validateTradeLevels>;
     try {
@@ -259,7 +295,7 @@ export async function triggerGrokBot(deps: Deps): Promise<TriggerResult> {
         body: JSON.stringify({
           task: 'auralis_fx_research',
           instructions:
-            'Research the pairs below (news and X posts from the last 24 hours, high-impact events in the next 24 hours), then call the Auralis tool submit_report once. Entry within rules.maxEntryDistancePct of the price, reward at least rules.minRiskReward times the risk (aim for 2 or more). Propose a trade only when news and structure agree.',
+            'Research the pairs below, including gold (XAU/USD) when present (news and X posts from the last 24 hours, high-impact events in the next 24 hours), then call the Auralis tool submit_report once. Entry within rules.maxEntryDistancePct of the price, reward at least rules.minRiskReward times the risk (aim for 2 or more). Propose a trade only when news and structure agree.',
           snapshot
         }),
         signal: AbortSignal.timeout(15_000)

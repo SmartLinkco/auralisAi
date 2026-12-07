@@ -27,6 +27,7 @@ export const JOBS = [
   { id: 'auralis-outcome-tracker', cron: '35 * * * *', path: '/api/v2/cron/outcomes' },
   // Grok Bot research routine (shadow): 4 runs each weekday, at :20 so it never shares a Twelve
   // Data minute with the jobs above
+  { id: 'auralis-grok-gold', cron: '17 7,11,15,19 * * 1-5', path: '/api/v2/cron/grok-gold' },
   { id: 'auralis-grok-research', cron: '20 7,11,15,19 * * 1-5', path: '/api/v2/cron/grok' }
 ] as const;
 

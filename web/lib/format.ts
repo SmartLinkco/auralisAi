@@ -6,10 +6,10 @@ export function ghs(amount: number) {
   return amount.toLocaleString('en-GH', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
 }
 
-/** Prices keep the precision the pair is quoted in: JPY pairs 3 places, others 5. */
+/** Prices keep the precision the pair is quoted in: gold 2 places, JPY pairs 3, others 5. */
 export function price(pair: string | null, v: number | null) {
   if (v === null) return '—';
-  return v.toFixed(pair?.includes('JPY') ? 3 : 5);
+  return v.toFixed(pair?.includes('XAU') ? 2 : pair?.includes('JPY') ? 3 : 5);
 }
 
 export function dateTime(iso: string | null) {

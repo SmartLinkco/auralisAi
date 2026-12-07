@@ -11,11 +11,12 @@
  * Plus the cron route that starts the Bot's routine:
  *
  *   GET|POST /cron/grok              Authorization: Bearer <CRON_SECRET> (QStash)
+ *   GET|POST /cron/grok-gold         same; fetches gold's price a few minutes earlier
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Deps } from '../deps.js';
-import { buildSnapshot, liveJobMinute, recentSnapshot, reportSchema, submitReport, triggerGrokBot } from './grok.js';
+import { buildSnapshot, GROK_PAIRS, liveJobMinute, recentSnapshot, refreshGold, reportSchema, submitReport, triggerGrokBot } from './grok.js';
 
 const digest = (v: string) => createHash('sha256').update(v).digest();
 const sameSecret = (header: string | undefined, secret: string | undefined) =>
@@ -29,7 +30,7 @@ const TOOLS = [
     name: 'get_market_snapshot',
     title: 'Auralis market snapshot',
     description:
-      'Live prices (latest hourly close) and the Auralis engine\'s structure reading for the 8 pairs: H4 and D1 trend, premium/discount zone, order blocks near price, recent liquidity sweep, the engine\'s setup score and direction. Also the rules a trade must meet (minimum risk:reward, maximum entry distance from the price). Use this if the webhook body had no snapshot or it is older than 20 minutes.',
+      'Live prices (latest hourly close) and the Auralis engine\'s structure reading for the 8 forex pairs and gold (XAU/USD): H4 and D1 trend, premium/discount zone, order blocks near price, recent liquidity sweep, the engine\'s setup score and direction. Also the rules a trade must meet (minimum risk:reward, maximum entry distance from the price). Use this if the webhook body had no snapshot or it is older than 20 minutes.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true }
   },
@@ -45,12 +46,12 @@ const TOOLS = [
         generatedAt: { type: 'string', description: 'ISO time of the research' },
         analysis: {
           type: 'array',
-          maxItems: 8,
+          maxItems: GROK_PAIRS.length,
           items: {
             type: 'object',
             required: ['pair', 'bias', 'conviction'],
             properties: {
-              pair: { type: 'string', enum: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'GBP/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'AUD/JPY'] },
+              pair: { type: 'string', enum: [...GROK_PAIRS] },
               bias: { type: 'string', enum: ['up', 'down', 'none'] },
               conviction: { type: 'number', minimum: 0, maximum: 100 },
               events: {
@@ -62,7 +63,7 @@ const TOOLS = [
                   properties: { at: { type: 'string' }, name: { type: 'string' }, impact: { type: 'string', enum: ['low', 'medium', 'high'] } }
                 }
               },
-              reasons: { type: 'array', maxItems: 8, items: { type: 'string' } },
+              reasons: { type: 'array', maxItems: GROK_PAIRS.length, items: { type: 'string' } },
               sources: {
                 type: 'array',
                 maxItems: 10,
@@ -73,12 +74,12 @@ const TOOLS = [
         },
         signals: {
           type: 'array',
-          maxItems: 8,
+          maxItems: GROK_PAIRS.length,
           items: {
             type: 'object',
             required: ['pair', 'direction', 'entry', 'stopLoss', 'takeProfit', 'reason'],
             properties: {
-              pair: { type: 'string', enum: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'GBP/JPY', 'AUD/USD', 'USD/CAD', 'EUR/JPY', 'AUD/JPY'] },
+              pair: { type: 'string', enum: [...GROK_PAIRS] },
               direction: { type: 'string', enum: ['BUY', 'SELL'] },
               entry: { type: 'number' },
               stopLoss: { type: 'number' },
@@ -203,6 +204,14 @@ export function grokRoutes(deps: Deps) {
     if (!deps.cronSecret) return c.json({ ok: false, error: 'cron_not_configured' }, 503);
     if (!sameSecret(c.req.header('authorization'), deps.cronSecret)) return c.json({ ok: false, error: 'unauthorized' }, 401);
     return c.json({ ok: true, ...(await triggerGrokBot(deps)) });
+  });
+
+  // Gold's price, fetched a few minutes before /cron/grok (Twelve Data: 8 symbols a minute)
+  app.on(['GET', 'POST'], '/cron/grok-gold', async c => {
+    if (!deps.cronSecret) return c.json({ ok: false, error: 'cron_not_configured' }, 503);
+    if (!sameSecret(c.req.header('authorization'), deps.cronSecret)) return c.json({ ok: false, error: 'unauthorized' }, 401);
+    if (!deps.grok?.webhookUrl) return c.json({ ok: true, outcome: 'skipped', reason: 'webhook not configured' });
+    return c.json({ ok: true, ...(await refreshGold(deps)) });
   });
 
   return app;

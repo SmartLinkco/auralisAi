@@ -13,7 +13,7 @@ let db: Db;
 let t: ReturnType<typeof createTestApp>;
 const H = 3600e3;
 const TOKEN = 'connector-token-test';
-const PRICES: Record<string, number> = { 'EUR/USD': 1.1, 'GBP/USD': 1.27, 'USD/JPY': 150, 'GBP/JPY': 190, 'AUD/USD': 0.66, 'USD/CAD': 1.36, 'EUR/JPY': 165, 'AUD/JPY': 99 };
+const PRICES: Record<string, number> = { 'EUR/USD': 1.1, 'GBP/USD': 1.27, 'USD/JPY': 150, 'GBP/JPY': 190, 'AUD/USD': 0.66, 'USD/CAD': 1.36, 'EUR/JPY': 165, 'AUD/JPY': 99, 'XAU/USD': 3760 };
 
 /** 600 hourly candles (newest first) gently waving around the price, ending an hour ago. */
 const series = (pair: string, now: Date): Candle[] =>
@@ -116,7 +116,7 @@ describe('submit_report', () => {
   });
 
   it('refuses a malformed report with a message the Bot can act on', async () => {
-    const r = await call('submit_report', { signals: [{ ...buy, pair: 'XAU/USD' }] });
+    const r = await call('submit_report', { signals: [{ ...buy, pair: 'BTC/USD' }] });
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toMatch(/signals\.0\.pair/);
     const bad = await call('submit_report', { analysis: [{ pair: 'EUR/USD', bias: 'up', conviction: 50, sources: [{ url: 'javascript:alert(1)' }] }] });
@@ -147,6 +147,32 @@ describe('submit_report', () => {
     const [done] = await db.select().from(schema.shadowSignals).where(eq(schema.shadowSignals.id, s!.id));
     expect(done).toMatchObject({ status: 'closed', result: 'tp_hit', pips: '60.0' });
     expect(await db.select().from(schema.signalOutcomes)).toHaveLength(0);
+  });
+});
+
+describe('gold (shadow only)', () => {
+  const gold = () => t.app.request('/api/v2/cron/grok-gold', { method: 'POST', headers: { Authorization: 'Bearer cron-secret' } });
+  const goldBuy = { pair: 'XAU/USD', direction: 'BUY', entry: 3761, stopLoss: 3741, takeProfit: 3801, reason: 'Real yields falling' };
+
+  it('is fetched on its own, joins the next snapshot, and its trades are checked like the rest', async () => {
+    expect(await (await gold()).json()).toMatchObject({ outcome: 'done' });
+    expect(fetched).toEqual([['XAU/USD']]);
+    const snap = (await call('get_market_snapshot')).structuredContent as { pairs: Array<{ pair: string }>; rules: { pairs: string[] } };
+    expect(snap.pairs.map(p => p.pair)).toContain('XAU/USD');
+    expect(snap.rules.pairs).toContain('XAU/USD');
+    expect(fetched[1]).toHaveLength(8); // the forex request stays within 8 symbols
+    const r = await call('submit_report', { signals: [goldBuy, { ...goldBuy, entry: 3900, stopLoss: 3880, takeProfit: 3940 }] });
+    expect(r.structuredContent).toMatchObject({ accepted: [{ pair: 'XAU/USD' }], rejected: [{ pair: 'XAU/USD' }] });
+    expect(await db.select().from(schema.signals)).toHaveLength(0);
+  });
+
+  it('is left out once its price is stale, so a gold trade is then refused', async () => {
+    await gold();
+    t.advance(2 * H);
+    const snap = (await call('get_market_snapshot')).structuredContent as { pairs: Array<{ pair: string }> };
+    expect(snap.pairs.map(p => p.pair)).not.toContain('XAU/USD');
+    const r = await call('submit_report', { signals: [goldBuy] });
+    expect((r.structuredContent as { rejected: Array<{ reason: string }> }).rejected[0]!.reason).toMatch(/No recent price/);
   });
 });
 

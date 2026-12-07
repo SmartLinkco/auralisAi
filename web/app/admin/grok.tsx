@@ -4,12 +4,11 @@ import { Check, ExternalLink, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Spinner } from '@/components/dialog';
 import { adminApi, type GrokState } from '@/lib/admin';
-import { ago, dateTime, RESULT_LABEL } from '@/lib/format';
+import { ago, dateTime, price, RESULT_LABEL } from '@/lib/format';
 import s from './admin.module.css';
 import type { Act } from './shared';
 
 const BIAS: Record<string, string> = { up: 'Up', down: 'Down', none: 'No bias' };
-const price = (pair: string, v: number) => v.toFixed(pair.includes('JPY') ? 3 : 5);
 const safeUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : null);
 const host = (u: string) => {
   try {
