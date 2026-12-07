@@ -171,7 +171,7 @@ export default function Home() {
                 <p>
                   Each open signal is checked against real prices. When the price reaches the stop loss or take profit,
                   the result and pips are recorded in your history. A signal still open after five days is marked
-                  expired.
+                  expired; one whose entry is never reached is marked not filled.
                 </p>
               </div>
             </li>

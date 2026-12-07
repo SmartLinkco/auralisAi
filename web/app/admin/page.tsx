@@ -370,6 +370,7 @@ function OverviewView({ role, act }: { role: Role; act: Act }) {
               <dt>Take profit rate</dt>
               <small>
                 {r30.tp_hit?.count ?? 0} TP · {r30.sl_hit?.count ?? 0} SL · {r30.expired?.count ?? 0} expired
+                {r30.not_filled?.count ? ` · ${r30.not_filled.count} not filled` : ''}
               </small>
             </div>
             <div className={s.figure}>

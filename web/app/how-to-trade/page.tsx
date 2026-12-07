@@ -106,8 +106,9 @@ export default function Guide() {
             <div className={s.note}>
               <p>
                 <strong>How long a signal stays open.</strong> A signal stays open until the price reaches its stop loss or take
-                profit; after five days it is marked expired. If the price has already moved well away from the entry before you
-                place it, skip it and wait for the next one rather than chasing the market.
+                profit; after five days it is marked expired. If the price doesn&rsquo;t reach the entry within 24 trading hours,
+                the signal is marked not filled and isn&rsquo;t counted as a win or a loss. If the price has already moved well
+                away from the entry before you place it, skip it and wait for the next one rather than chasing the market.
               </p>
             </div>
           </section>

@@ -41,7 +41,7 @@ export interface Overview {
     today: number;
     open: number;
     checksWithoutSignalToday: number;
-    last30d: Partial<Record<'tp_hit' | 'sl_hit' | 'expired' | 'cancelled', { count: number; pips: number }>>;
+    last30d: Partial<Record<'tp_hit' | 'sl_hit' | 'expired' | 'cancelled' | 'not_filled', { count: number; pips: number }>>;
   };
   money: { monthGhs: number; monthPayments: number; last30Ghs: number; byDay: Array<{ day: string; ghs: number }> } | null;
   jobs: { signalJob: JobRun | null; outcomeTracker: JobRun | null };
@@ -159,6 +159,7 @@ export interface RecordSummary {
   tp: number;
   sl: number;
   expired: number;
+  notFilled: number;
   cancelled: number;
   winRate: number | null;
   pips: number;

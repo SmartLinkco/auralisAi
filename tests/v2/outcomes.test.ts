@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.js';
 import type { Db } from '../../src/deps.js';
-import { decideOutcome, MAX_OPEN_HOURS, runOutcomeTracker, type OpenSignal } from '../../src/signals/outcomes.js';
+import { decideOutcome, FILL_WINDOW_HOURS, MAX_OPEN_HOURS, runOutcomeTracker, type OpenSignal } from '../../src/signals/outcomes.js';
 import type { Candle } from '../../src/signals/smc.js';
 import { createTestApp, createTestDb, TABLES } from './helpers.js';
 
@@ -33,9 +33,38 @@ describe('decideOutcome', () => {
 
   it('ignores candles from before publication and candles not yet closed', () => {
     const before = candle(-1, 175, 173); // would hit both, but started before the signal
-    const forming = candle(3, 174.05, 173.4); // reaches TP but closes at hour 4
-    expect(decideOutcome(sell, [before, forming], at(3.5))).toBeNull();
-    expect(decideOutcome(sell, [before, forming], at(4))).toMatchObject({ result: 'tp_hit' });
+    const fill = candle(0, 174.05, 173.95);
+    const forming = candle(3, 173.9, 173.4); // reaches TP but closes at hour 4
+    expect(decideOutcome(sell, [before, fill, forming], at(3.5))).toBeNull();
+    expect(decideOutcome(sell, [before, fill, forming], at(4))).toMatchObject({ result: 'tp_hit' });
+  });
+
+  it('counts the trade only once a candle reaches the entry', () => {
+    // a SELL at 174.0: price stays below it, then drops through the take profit. Never entered.
+    const cs = [candle(0, 173.95, 173.8), candle(1, 173.7, 173.4)];
+    expect(decideOutcome(sell, cs, at(5))).toBeNull();
+    // later it rises to the entry, then falls to the take profit: a win from that point
+    const later = [...cs, candle(2, 174.02, 173.9), candle(3, 173.9, 173.45)];
+    expect(decideOutcome(sell, later, at(5))).toMatchObject({ result: 'tp_hit', pips: 50, filledAt: at(2) });
+  });
+
+  it('not filled after the window of tradable candles, with no pips', () => {
+    const cs = Array.from({ length: FILL_WINDOW_HOURS }, (_, h) => candle(h, 173.95, 173.9));
+    expect(decideOutcome(sell, cs.slice(0, -1), at(30))).toBeNull();
+    expect(decideOutcome(sell, cs, at(30))).toEqual({ result: 'not_filled', exitPrice: null, pips: null, closedAt: at(FILL_WINDOW_HOURS), filledAt: null });
+  });
+
+  it('weekend quotes neither fill the trade nor use up the window', () => {
+    const fri = new Date('2026-12-11T21:00:00Z'); // last tradable hour of the week
+    const s = { ...sell, createdAt: fri };
+    const h = (n: number, high: number, low: number): Candle => ({ time: new Date(fri.getTime() + n * H), open: low, high, low, close: low });
+    const weekend = Array.from({ length: 40 }, (_, n) => h(n + 1, 174.05, 173.95)); // Fri 22:00 to Sun 13:00, through the entry
+    expect(decideOutcome(s, [h(0, 173.9, 173.8), ...weekend], new Date(fri.getTime() + 45 * H))).toBeNull();
+  });
+
+  it('in the fill candle a stop counts but a take profit does not', () => {
+    // fills and touches TP in hour 0 (order unknown), then hits the stop: a loss
+    expect(decideOutcome(sell, [candle(0, 174.02, 173.45), candle(1, 174.12, 174.0)], at(5))).toMatchObject({ result: 'sl_hit', pips: -10 });
   });
 
   it('expires after the limit at the last close, with signed pips', () => {
@@ -76,7 +105,7 @@ describe('runOutcomeTracker', () => {
     const s = await add({});
     await add({ pair: 'GBP/USD', status: 'rejected' });
     await add({ type: 'tip', pair: null, direction: null, entry: null, stopLoss: null, takeProfit: null, title: 't', status: 'live' });
-    candles = { 'EUR/JPY': [candle(1, 173.95, 173.45)] };
+    candles = { 'EUR/JPY': [candle(0, 174.02, 173.96), candle(1, 173.95, 173.45)] };
     const r = await runOutcomeTracker(t.deps);
     expect(r).toMatchObject({ outcome: 'done', checked: 1, stillOpen: 0, closed: [{ signalId: s.id, result: 'tp_hit', pips: 50 }] });
     expect(fetched).toEqual([['EUR/JPY']]);

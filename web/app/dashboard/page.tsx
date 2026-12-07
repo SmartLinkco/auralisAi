@@ -501,7 +501,7 @@ function HistoryTab({ closed, loading, error, premium }: { closed: Signal[]; loa
         </p>
         <p className="muted">
           When a signal reaches its stop loss or take profit, the result and pips appear here. A signal still open after five days is
-          marked expired. {premium ? '' : 'Free accounts see the result of the signals included in their plan.'}
+          marked expired; one whose entry price isn&rsquo;t reached within 24 trading hours is marked not filled. {premium ? '' : 'Free accounts see the result of the signals included in their plan.'}
         </p>
       </div>
     );
@@ -512,7 +512,8 @@ const RESULTS = [
   ['all', 'All'],
   ['tp_hit', 'Take profit'],
   ['sl_hit', 'Stop loss'],
-  ['expired', 'Expired']
+  ['expired', 'Expired'],
+  ['not_filled', 'Not filled']
 ] as const;
 
 function HistoryTable({ closed }: { closed: Signal[] }) {

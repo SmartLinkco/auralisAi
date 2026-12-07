@@ -43,7 +43,8 @@ export const RESULT_LABEL: Record<string, string> = {
   tp_hit: 'Take profit hit',
   sl_hit: 'Stop loss hit',
   expired: 'Expired',
-  cancelled: 'Cancelled'
+  cancelled: 'Cancelled',
+  not_filled: 'Not filled'
 };
 
 /** Ghana mobile: 02x / 05x, local or +233 (landlines refused, as the server does). */

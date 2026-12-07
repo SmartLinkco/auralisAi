@@ -110,7 +110,7 @@ describe('strategy settings', () => {
 });
 
 describe('track record', () => {
-  async function closed(pair: string, generator: string, result: 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled', pips: number | null, daysAgo: number) {
+  async function closed(pair: string, generator: string, result: 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled' | 'not_filled', pips: number | null, daysAgo: number) {
     const at = new Date(t.deps.now().getTime() - daysAgo * DAY);
     const [s] = await db
       .insert(schema.signals)
@@ -141,6 +141,13 @@ describe('track record', () => {
     expect(r.byMonth.map(m => m.key)).toEqual(['2026-12', '2026-10']);
     const manual = (await (await t.call('/admin/track-record?source=manual', { cookie: a.cookie })).json()) as { total: { signals: number } };
     expect(manual.total.signals).toBe(1);
+  });
+
+  it('a not filled signal counts in neither the take profit rate nor the pips', async () => {
+    await closed('AUD/USD', 'smc', 'not_filled', null, 1);
+    const a = await as('analyst');
+    const r = (await (await t.call('/admin/track-record', { cookie: a.cookie })).json()) as { total: Record<string, unknown> };
+    expect(r.total).toMatchObject({ signals: 6, notFilled: 1, winRate: 75, pips: 75, avgPips: 18.8 });
   });
 
   it('exports CSV, audited; support cannot see it', async () => {

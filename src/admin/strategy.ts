@@ -21,7 +21,7 @@ import type { adminAuth, AdminEnv } from './auth.js';
 type Guards = ReturnType<typeof adminAuth>;
 const reason = z.string().trim().min(5, 'Give a reason of at least 5 characters').max(300);
 
-type Result = 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled';
+type Result = 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled' | 'not_filled';
 interface Row {
   id: string;
   createdAt: Date;
@@ -42,7 +42,7 @@ interface Row {
 function summarise(rows: Row[]) {
   const n = (r: Result) => rows.filter(x => x.result === r).length;
   const tp = n('tp_hit'), sl = n('sl_hit');
-  const counted = rows.filter(r => r.result !== 'cancelled' && r.pips !== null);
+  const counted = rows.filter(r => r.result !== 'cancelled' && r.result !== 'not_filled' && r.pips !== null);
   const pips = counted.reduce((a, r) => a + r.pips!, 0);
   return {
     signals: rows.length,
@@ -50,6 +50,8 @@ function summarise(rows: Row[]) {
     sl,
     expired: n('expired'),
     cancelled: n('cancelled'),
+    /** entry never reached: no trade, so no pips and not in the take profit rate */
+    notFilled: n('not_filled'),
     /** take profits out of signals that reached TP or SL */
     winRate: tp + sl ? Math.round((tp / (tp + sl)) * 1000) / 10 : null,
     pips: Math.round(pips * 10) / 10,

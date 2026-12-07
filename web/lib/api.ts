@@ -41,7 +41,7 @@ export interface Signal {
   title: string | null;
   insight: string | null;
   status: string;
-  result: 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled' | null;
+  result: 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled' | 'not_filled' | null;
   pips: number | null;
 }
 

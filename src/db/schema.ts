@@ -44,7 +44,7 @@ export const paymentStatus = pgEnum('payment_status', ['success', 'failed', 'ref
 export const signalType = pgEnum('signal_type', ['signal', 'tip']);
 export const signalDirection = pgEnum('signal_direction', ['BUY', 'SELL']);
 export const signalStatus = pgEnum('signal_status', ['live', 'closed', 'expired', 'educational', 'rejected']);
-export const outcomeResult = pgEnum('outcome_result', ['tp_hit', 'sl_hit', 'expired', 'cancelled']);
+export const outcomeResult = pgEnum('outcome_result', ['tp_hit', 'sl_hit', 'expired', 'cancelled', 'not_filled']);
 
 // ---------- accounts ----------
 

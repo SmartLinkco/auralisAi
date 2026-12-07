@@ -5,9 +5,13 @@
  * For every live trade signal without an outcome:
  *  - only hourly candles that START after the signal was published count (an earlier candle may
  *    hold prices from before publication)
- *  - walking forward, the first candle that reaches the stop loss or the take profit decides
- *  - a candle that reaches both counts as a stop-loss hit: hourly candles can't tell which came
- *    first, so the tracker takes the cautious reading
+ *  - the trade counts only once a candle trades through the entry price (owner decision
+ *    2026-12-07: before, a signal whose entry was never reached could still be scored). No fill
+ *    within FILL_WINDOW_HOURS: not_filled, with no pips, left out of the take profit rate
+ *  - in the candle that fills it, a stop-loss touch counts (it may have come after the fill) but a
+ *    take-profit touch does not (it may have come before): the cautious reading
+ *  - after that, the first candle that reaches the stop loss or the take profit decides; a candle
+ *    that reaches both counts as a stop-loss hit, as hourly candles can't tell which came first
  *  - still open after MAX_OPEN_HOURS: expired, at the close of the last candle before then
  * Pips are signed: positive is a gain for someone who took the trade.
  */
@@ -19,6 +23,12 @@ import { isForexClosed } from './marketData.js';
 import type { Candle } from './smc.js';
 
 export const MAX_OPEN_HOURS = 120; // 5 days
+/**
+ * Entry not reached within this many tradable hourly candles after publication: the trade never
+ * happened. Counted in candles seen, not clock time, so a weekend doesn't use it up and late data
+ * can't end it early.
+ */
+export const FILL_WINDOW_HOURS = 24;
 const HOUR = 3600e3;
 
 export interface OpenSignal {
@@ -31,37 +41,48 @@ export interface OpenSignal {
   createdAt: Date;
 }
 
-export interface Outcome {
-  result: 'tp_hit' | 'sl_hit' | 'expired';
-  exitPrice: number;
-  pips: number;
-  closedAt: Date;
-}
+export type Outcome =
+  | { result: 'tp_hit' | 'sl_hit' | 'expired'; exitPrice: number; pips: number; closedAt: Date; filledAt: Date }
+  | { result: 'not_filled'; exitPrice: null; pips: null; closedAt: Date; filledAt: null };
 
 /** Decides one signal from candles (any order). Null while it is still open. */
 export function decideOutcome(s: OpenSignal, candles: Candle[], now: Date): Outcome | null {
   const deadline = new Date(s.createdAt.getTime() + MAX_OPEN_HOURS * HOUR);
   const after = candles
-    .filter(c => c.time.getTime() >= s.createdAt.getTime() && c.time < deadline)
+    // weekend quotes aren't tradable at the broker
+    .filter(c => c.time.getTime() >= s.createdAt.getTime() && c.time < deadline && !isForexClosed(c.time))
     .sort((a, b) => a.time.getTime() - b.time.getTime());
   const signed = (exit: number) => {
     const pips = calculatePips(s.pair, s.entry, exit);
     const gained = s.direction === 'BUY' ? exit > s.entry : exit < s.entry;
     return exit === s.entry ? 0 : gained ? pips : -pips;
   };
+  let filledAt: Date | null = null;
+  let waited = 0;
   for (const c of after) {
     // An hourly candle closes an hour after it opens; it can only decide once complete.
     const closedAt = new Date(c.time.getTime() + HOUR);
     if (closedAt > now) break;
     const slHit = s.direction === 'BUY' ? c.low <= s.stopLoss : c.high >= s.stopLoss;
     const tpHit = s.direction === 'BUY' ? c.high >= s.takeProfit : c.low <= s.takeProfit;
-    if (slHit) return { result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt };
-    if (tpHit) return { result: 'tp_hit', exitPrice: s.takeProfit, pips: signed(s.takeProfit), closedAt };
+    if (!filledAt) {
+      if (c.low > s.entry || c.high < s.entry) {
+        // entry not reached in this candle
+        if (++waited >= FILL_WINDOW_HOURS) return { result: 'not_filled', exitPrice: null, pips: null, closedAt, filledAt: null };
+        continue;
+      }
+      filledAt = c.time;
+      if (slHit) return { result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt, filledAt };
+      continue; // a take profit in the fill candle may have come before the fill
+    }
+    if (slHit) return { result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt, filledAt };
+    if (tpHit) return { result: 'tp_hit', exitPrice: s.takeProfit, pips: signed(s.takeProfit), closedAt, filledAt };
   }
+  if (!filledAt) return null; // still waiting for the entry (a 5-day gap in data leaves it open)
   if (now >= deadline) {
     const last = after.filter(c => c.time.getTime() + HOUR <= deadline.getTime()).at(-1);
     const exit = last?.close ?? s.entry;
-    return { result: 'expired', exitPrice: exit, pips: signed(exit), closedAt: deadline };
+    return { result: 'expired', exitPrice: exit, pips: signed(exit), closedAt: deadline, filledAt };
   }
   return null;
 }
@@ -115,13 +136,19 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
       await db.transaction(async tx => {
         const inserted = await tx
           .insert(signalOutcomes)
-          .values({ signalId: s.id, result: o.result, exitPrice: String(o.exitPrice), pips: String(o.pips), closedAt: o.closedAt })
+          .values({
+            signalId: s.id,
+            result: o.result,
+            exitPrice: o.exitPrice === null ? null : String(o.exitPrice),
+            pips: o.pips === null ? null : String(o.pips),
+            closedAt: o.closedAt
+          })
           .onConflictDoNothing()
           .returning({ id: signalOutcomes.signalId });
         if (inserted.length) {
           await tx
             .update(signals)
-            .set({ status: o.result === 'expired' ? 'expired' : 'closed' })
+            .set({ status: o.result === 'expired' || o.result === 'not_filled' ? 'expired' : 'closed' })
             .where(eq(signals.id, s.id));
         }
       });

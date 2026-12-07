@@ -23,7 +23,7 @@ const FAQ = [
   },
   {
     q: 'How do I know how signals turn out?',
-    a: 'Each signal is followed against real market prices after it is sent. When the price reaches the stop loss or take profit, the result and the pips are recorded and shown in your dashboard history. A signal still open after five days is marked expired.'
+    a: 'Each signal is followed against real market prices after it is sent. When the price reaches the stop loss or take profit, the result and the pips are recorded and shown in your dashboard history. A signal still open after five days is marked expired, and one whose entry price isn\u2019t reached within 24 trading hours is marked not filled, so it counts as neither a win nor a loss.'
   },
   {
     q: 'What does the confidence score mean?',

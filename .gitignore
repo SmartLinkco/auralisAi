@@ -12,3 +12,6 @@ node_modules/
 .impeccable/review/
 .impeccable/mocks/
 .impeccable/build/
+
+# Backtest price cache and reports
+/.cache

@@ -252,6 +252,7 @@ export function TrackRecordView({ act }: { act: Act }) {
                 <th scope="col">TP</th>
                 <th scope="col">SL</th>
                 <th scope="col">Expired</th>
+                <th scope="col">Not filled</th>
                 <th scope="col">Take profit rate</th>
                 <th scope="col">Net pips</th>
                 <th scope="col">Best / worst</th>
@@ -265,6 +266,7 @@ export function TrackRecordView({ act }: { act: Act }) {
                   <td data-label="TP">{r.tp}</td>
                   <td data-label="SL">{r.sl}</td>
                   <td data-label="Expired">{r.expired}</td>
+                  <td data-label="Not filled">{r.notFilled}</td>
                   <td data-label="Take profit rate">{pct(r.winRate)}</td>
                   <td data-label="Net pips" className={r.pips > 0 ? s.ok : r.pips < 0 ? s.bad : undefined}>{signed(r.pips)}</td>
                   <td data-label="Best / worst">
@@ -328,7 +330,8 @@ export function TrackRecordView({ act }: { act: Act }) {
               <dd>{pct(t.winRate)}</dd>
               <dt>Take profit rate</dt>
               <small>
-                {t.tp} TP · {t.sl} SL · {t.expired} expired{t.cancelled ? ` · ${t.cancelled} cancelled` : ''}
+                {t.tp} TP · {t.sl} SL · {t.expired} expired{t.notFilled ? ` · ${t.notFilled} not filled` : ''}
+                {t.cancelled ? ` · ${t.cancelled} cancelled` : ''}
               </small>
             </div>
             <div className={s.figure}>
