@@ -8,8 +8,8 @@
  *                                a one-time `key` from the form, so a double click sends once.
  *
  * A manual signal passes the pipeline's own rules: one of the 8 pairs, the market open, stop loss
- * and take profit on the right sides, risk:reward at least 1:1, and entry within 0.3% of the live
- * price. It is stored with generator 'manual', so history and the track record keep it apart.
+ * and take profit on the right sides, and the strategy's minimum risk:reward and maximum entry
+ * distance from the live price (1:1 and 0.3% by default). It is stored with generator 'manual', so history and the track record keep it apart.
  */
 import { and, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
@@ -19,9 +19,9 @@ import type { Deps } from '../deps.js';
 import { deliverSignal } from '../emails/deliverSignal.js';
 import { signalEmail, type SignalEmailData } from '../emails/templates.js';
 import { signalSms, deliverSignalSms } from '../sms/deliverSms.js';
-import { MAX_ENTRY_DISTANCE, SIGNAL_GAP_HOURS } from '../signals/job.js';
 import { RejectedSignal, validateTradeLevels } from '../signals/levels.js';
 import { isForexClosed, PAIRS } from '../signals/marketData.js';
+import { getStrategy } from '../signals/strategy.js';
 import type { adminAuth, AdminEnv } from './auth.js';
 
 type Guards = ReturnType<typeof adminAuth>;
@@ -67,9 +67,10 @@ export function manualRoutes(deps: Deps, g: Guards) {
     if (isForexClosed(deps.now())) {
       return { ok: false, status: 409, error: 'market_closed', message: 'The forex market is closed. Signals can be sent from Sunday 22:00 UTC.' };
     }
+    const strategy = await getStrategy(db);
     let levels: ReturnType<typeof validateTradeLevels>;
     try {
-      levels = validateTradeLevels(i);
+      levels = validateTradeLevels(i, strategy.minRiskReward);
     } catch (err) {
       if (err instanceof RejectedSignal) return { ok: false, status: 400, error: 'rejected', message: err.message };
       throw err;
@@ -83,12 +84,12 @@ export function manualRoutes(deps: Deps, g: Guards) {
     }
     if (!live) return { ok: false, status: 502, error: 'no_price', message: `Couldn't get the live ${i.pair} price. Try again in a minute.` };
     const distance = Math.abs(levels.entry - live) / live;
-    if (distance > MAX_ENTRY_DISTANCE) {
+    if (distance > strategy.maxEntryDistancePct / 100) {
       return {
         ok: false,
         status: 400,
         error: 'rejected',
-        message: `Entry ${levels.entry} is ${(distance * 100).toFixed(2)}% from the live price ${live}; the limit is ${MAX_ENTRY_DISTANCE * 100}%.`
+        message: `Entry ${levels.entry} is ${(distance * 100).toFixed(2)}% from the live price ${live}; the limit is ${strategy.maxEntryDistancePct}%.`
       };
     }
     return {
@@ -169,10 +170,11 @@ export function manualRoutes(deps: Deps, g: Guards) {
   }
 
   async function recentSignal() {
+    const { signalGapHours } = await getStrategy(db);
     const [r] = await db
       .select({ at: signals.createdAt, pair: signals.pair, generator: signals.generator })
       .from(signals)
-      .where(and(eq(signals.type, 'signal'), sql`${signals.status} <> 'rejected'`, gte(signals.createdAt, new Date(deps.now().getTime() - SIGNAL_GAP_HOURS * 3600e3))))
+      .where(and(eq(signals.type, 'signal'), sql`${signals.status} <> 'rejected'`, gte(signals.createdAt, new Date(deps.now().getTime() - signalGapHours * 3600e3))))
       .orderBy(desc(signals.createdAt))
       .limit(1);
     return r ?? null;

@@ -20,13 +20,12 @@ import type { Deps } from '../deps.js';
 import { deliverSignal, type DeliveryResult } from '../emails/deliverSignal.js';
 import { deliverSignalSms, type SmsDeliveryResult } from '../sms/deliverSms.js';
 import { RejectedSignal, validateTradeLevels } from './levels.js';
-import { isForexClosed, PAIRS } from './marketData.js';
-import { analysePair, confirmSetup, MIN_SETUP_SCORE, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc.js';
+import { isForexClosed } from './marketData.js';
+import { getStrategy } from './strategy.js';
+import { analysePair, confirmSetup, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc.js';
 import { TIPS } from './tips.js';
 
-export const SIGNAL_GAP_HOURS = 4;
 export const MAX_DATA_AGE_HOURS = 3;
-export const MAX_ENTRY_DISTANCE = 0.003;
 const MIN_CANDLES = 200;
 
 export type JobResult =
@@ -83,9 +82,10 @@ export async function runSignalJob(
   }
 
   const now = deps.now();
+  const strategy = await getStrategy(db);
   const result = await run();
   if (!dryRun) {
-    await db.insert(auditLog).values({ action: 'signal_job', details: summarise(result) });
+    await db.insert(auditLog).values({ action: 'signal_job', details: { ...summarise(result), strategyVersion: strategy.version } });
     if (result.outcome === 'failed') {
       await deps.alert(`signal_job_${result.stage}`, `Signal job failed at ${result.stage}`, { reason: result.reason });
     }
@@ -107,7 +107,7 @@ export async function runSignalJob(
         and(
           eq(signals.generator, 'smc'),
           eq(signals.type, 'signal'),
-          gte(signals.createdAt, new Date(now.getTime() - SIGNAL_GAP_HOURS * 3600e3))
+          gte(signals.createdAt, new Date(now.getTime() - strategy.signalGapHours * 3600e3))
         )
       )
       .limit(1);
@@ -116,7 +116,7 @@ export async function runSignalJob(
 
     let candles: Awaited<ReturnType<NonNullable<Deps['marketData']>['hourly']>>;
     try {
-      candles = await marketData!.hourly(PAIRS);
+      candles = await marketData!.hourly(strategy.pairs);
     } catch (err) {
       return { outcome: 'failed', stage: 'market_data', reason: String(err).slice(0, 300) };
     }
@@ -133,7 +133,7 @@ export async function runSignalJob(
 
     const scores = Object.fromEntries(fresh.map(a => [a.pair, scoreSetup(a)]));
     const best = fresh.reduce((a, b) => (scores[b.pair]! > scores[a.pair]! ? b : a));
-    if (scores[best.pair]! < MIN_SETUP_SCORE) return noSignal('no_setup', undefined, scores);
+    if (scores[best.pair]! < strategy.minSetupScore) return noSignal('no_setup', undefined, scores);
 
     let proposal: Awaited<ReturnType<NonNullable<Deps['ai']>['propose']>>;
     try {
@@ -147,13 +147,13 @@ export async function runSignalJob(
       if (String(proposal.pair).toUpperCase() !== best.pair) {
         throw new RejectedSignal(`asked about ${best.pair}, got ${proposal.pair}`);
       }
-      const levels = validateTradeLevels(proposal);
+      const levels = validateTradeLevels(proposal, strategy.minRiskReward);
       const allowed = qualifyingDirection(best).direction;
       if (levels.direction !== allowed) {
         throw new RejectedSignal(`${levels.direction} is against the setup (only ${allowed} qualifies)`);
       }
       const distance = Math.abs(levels.entry - best.price) / best.price;
-      if (distance > MAX_ENTRY_DISTANCE) {
+      if (distance > strategy.maxEntryDistancePct / 100) {
         throw new RejectedSignal(`entry ${levels.entry} is ${(distance * 100).toFixed(2)}% from price ${best.price}`);
       }
       const check = confirmSetup(best, {
@@ -161,11 +161,11 @@ export async function runSignalJob(
         entry: levels.entry,
         ratio: levels.ratio,
         confidence: Number(proposal.confidence) || 0
-      });
+      }, strategy);
       const aiFactors = Array.isArray(proposal.smcFactors) ? proposal.smcFactors.map(String).slice(0, 10) : [];
       if (!check.validated) {
         throw new RejectedSignal(
-          `confidence ${check.rawConfidence} with ${check.factors.length} verified factors (${check.factors.join(', ') || 'none'}) is below 85 / 3`
+          `confidence ${check.rawConfidence} with ${check.factors.length} verified factors (${check.factors.join(', ') || 'none'}) is below ${strategy.minConfidence} / ${strategy.minFactors}`
         );
       }
 
@@ -211,7 +211,8 @@ export async function runSignalJob(
             riskReward: levels.riskReward,
             stopLossPips: levels.stopLossPips,
             takeProfitPips: levels.takeProfitPips,
-            aiConfidence: proposal.confidence
+            aiConfidence: proposal.confidence,
+            strategyVersion: strategy.version
           }
         })
         .returning({ id: signals.id });

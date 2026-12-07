@@ -8,6 +8,7 @@ import { manualRoutes } from './admin/manual.js';
 import { memberRoutes } from './admin/members.js';
 import { adminRoutes } from './admin/routes.js';
 import { adminSignalRoutes } from './admin/signals.js';
+import { strategyRoutes } from './admin/strategy.js';
 import { authRoutes } from './auth/routes.js';
 import { billingRoutes } from './billing/routes.js';
 import type { Deps } from './deps.js';
@@ -79,6 +80,7 @@ export function createApp(deps: Deps) {
   app.route('/', memberRoutes(deps, admin));
   app.route('/', adminSignalRoutes(deps, admin));
   app.route('/', manualRoutes(deps, admin));
+  app.route('/', strategyRoutes(deps, admin));
 
   app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
   app.onError(async (err, c) => {

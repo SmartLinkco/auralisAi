@@ -134,7 +134,50 @@ export interface PublishPreview {
   recentSignal: { at: string; pair: string | null; generator: string } | null;
 }
 
+export interface Strategy {
+  version: number;
+  pairs: string[];
+  minSetupScore: number;
+  minConfidence: number;
+  minFactors: number;
+  minRiskReward: number;
+  maxEntryDistancePct: number;
+  maxShownConfidence: number;
+  signalGapHours: number;
+}
+export type StrategyKey = Exclude<keyof Strategy, 'version' | 'pairs'>;
+
+export interface StrategyState {
+  strategy: Strategy;
+  defaults: Strategy;
+  bounds: Record<StrategyKey, { min: number; max: number; step: number }>;
+  history: Array<{ at: string; details: { version: number; reason: string; changed: string[]; before: Record<string, unknown>; after: Record<string, unknown> } }>;
+}
+
+export interface RecordSummary {
+  signals: number;
+  tp: number;
+  sl: number;
+  expired: number;
+  cancelled: number;
+  winRate: number | null;
+  pips: number;
+  avgPips: number | null;
+  best: number | null;
+  worst: number | null;
+}
+export interface TrackRecord {
+  months: number;
+  open: number;
+  total: RecordSummary;
+  byMonth: Array<RecordSummary & { key: string }>;
+  byPair: Array<RecordSummary & { key: string }>;
+  bySource: Array<RecordSummary & { key: string }>;
+  byDirection: Array<RecordSummary & { key: string }>;
+}
+
 const ADMIN_MESSAGES: Record<string, string> = {
+  unchanged: 'Nothing changed.',
   duplicate: 'This was already sent.',
   no_price: "Couldn't get the live price. Try again in a minute.",
   grant_limit: 'Support can give up to 7 days. Ask the Owner for longer.',
@@ -222,6 +265,11 @@ export const adminApi = {
       '/admin/publish',
       { body: { ...body, key } }
     ),
+  strategy: () => call<StrategyState>('/admin/strategy'),
+  saveStrategy: (values: Omit<Strategy, 'version'>, reason: string) =>
+    call<{ strategy: Strategy }>('/admin/strategy', { method: 'PUT', body: { ...values, reason } }),
+  trackRecord: (months: number, source: 'all' | 'pipeline' | 'manual') =>
+    call<TrackRecord>(`/admin/track-record?months=${months}${source === 'all' ? '' : `&source=${source}`}`),
   resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' })
 };
 

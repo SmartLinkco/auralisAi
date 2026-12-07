@@ -30,7 +30,7 @@ export function validateTradeLevels(s: {
   entry?: unknown;
   stopLoss?: unknown;
   takeProfit?: unknown;
-}): TradeLevels {
+}, minRiskReward = MIN_RISK_REWARD): TradeLevels {
   const pair = String(s.pair ?? '').trim().toUpperCase();
   const direction = String(s.direction ?? '').trim().toUpperCase();
   const entry = Number(s.entry);
@@ -49,8 +49,8 @@ export function validateTradeLevels(s: {
     );
   }
   const ratio = Math.abs(takeProfit - entry) / Math.abs(entry - stopLoss);
-  if (ratio < MIN_RISK_REWARD) {
-    throw new RejectedSignal(`risk:reward 1:${ratio.toFixed(2)} is below 1:${MIN_RISK_REWARD}`);
+  if (ratio < minRiskReward) {
+    throw new RejectedSignal(`risk:reward 1:${ratio.toFixed(2)} is below 1:${minRiskReward}`);
   }
   return {
     pair,

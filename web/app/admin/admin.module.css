@@ -852,6 +852,167 @@
   background: #fff;
 }
 
+/* ---------- strategy ---------- */
+
+.strategyForm {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.strategyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--s-7);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 4px var(--s-4);
+  align-items: center;
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setting label {
+  font-weight: 560;
+  font-size: 0.9375rem;
+}
+
+.setting :global(.hint) {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.setting[data-changed='true'] label::after,
+.pairPick[data-changed='true'] legend::after {
+  content: 'changed';
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.settingInput {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.settingInput input {
+  min-height: 40px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pairPick {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: var(--s-4) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pairPick legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--s-3);
+  font-weight: 560;
+  font-size: 0.9375rem;
+}
+
+.pairPick > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+
+.pairPick :global(.choice) {
+  padding: 10px 12px;
+}
+
+/* sticks to the bottom while editing so the save is always in reach */
+.saveBar {
+  position: static;
+  bottom: var(--s-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+.saveBar[data-dirty='true'] {
+  position: sticky;
+  z-index: 2;
+}
+
+.diffList {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink);
+}
+
+/* ---------- track record ---------- */
+
+.filters {
+  display: flex;
+  align-items: end;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+
+.filters :global(.field) {
+  min-width: 200px;
+}
+
+.numTable td,
+.numTable th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.numTable tbody th {
+  padding: 12px 16px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+  text-transform: none;
+  letter-spacing: 0;
+  border-top: 1px solid var(--line);
+  font-weight: 560;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dim {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 900px) {
@@ -947,6 +1108,22 @@
 
   .publish {
     grid-template-columns: 1fr;
+  }
+
+  .strategyGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .setting {
+    grid-template-columns: minmax(0, 1fr) 120px;
+  }
+
+  .pairPick > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .saveBar {
+    border-radius: var(--r-lg);
   }
 
   .previewPane {

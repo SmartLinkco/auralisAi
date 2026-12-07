@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Send, Users, UserCog } from 'lucide-react';
+import { BarChart3, ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Send, SlidersHorizontal, Users, UserCog } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
 import { Dialog, Spinner } from '@/components/dialog';
@@ -22,10 +22,11 @@ import { marketOpen } from '@/lib/trading';
 import s from './admin.module.css';
 import { MemberView } from './member';
 import { PublishView } from './publish';
+import { StrategyView, TrackRecordView } from './strategy';
 import type { Act } from './shared';
 import { OUTCOME_TEXT, SignalsView } from './signals';
 
-type Section = 'overview' | 'members' | 'signals' | 'publish' | 'team';
+type Section = 'overview' | 'members' | 'signals' | 'publish' | 'strategy' | 'record' | 'team';
 type Toast = { id: number; text: string; kind: 'info' | 'error' };
 
 export default function AdminPage() {
@@ -80,6 +81,8 @@ export default function AdminPage() {
     { id: 'members', label: 'Members', icon: <Users size={18} aria-hidden />, roles: ['owner', 'support', 'finance', 'viewer'] },
     { id: 'signals', label: 'Signals', icon: <LineChart size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'] },
     { id: 'publish', label: 'Publish', icon: <Send size={18} aria-hidden />, roles: ['owner', 'analyst'] },
+    { id: 'strategy', label: 'Strategy', icon: <SlidersHorizontal size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'] },
+    { id: 'record', label: 'Track record', icon: <BarChart3 size={18} aria-hidden />, roles: ['owner', 'analyst', 'finance', 'viewer'] },
     { id: 'team', label: 'Team', icon: <UserCog size={18} aria-hidden />, roles: ['owner'] }
   ];
   const visible = nav.filter(n => n.roles.includes(role));
@@ -122,6 +125,8 @@ export default function AdminPage() {
         {section === 'overview' ? <OverviewView role={role} act={act} /> : null}
         {section === 'members' ? <MembersView act={act} role={role} toast={toast} /> : null}
         {section === 'signals' ? <SignalsView act={act} role={role} toast={toast} /> : null}
+        {section === 'strategy' ? <StrategyView act={act} role={role} toast={toast} /> : null}
+        {section === 'record' ? <TrackRecordView act={act} /> : null}
         {section === 'publish' && (role === 'owner' || role === 'analyst') ? <PublishView act={act} toast={toast} /> : null}
         {section === 'team' && role === 'owner' ? <TeamView me={me} act={act} toast={toast} /> : null}
       </main>

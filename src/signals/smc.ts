@@ -241,7 +241,8 @@ export function qualifyingDirection(a: PairAnalysis): { direction: 'BUY' | 'SELL
 }
 
 /**
- * Setup score, ported from analyzeMarketWithSMC. The best pair needs at least MIN_SETUP_SCORE.
+ * Setup score, ported from analyzeMarketWithSMC. The best pair needs at least the strategy's
+ * minSetupScore (MIN_SETUP_SCORE by default).
  * A pair with no qualifying direction scores 0 (owner decision 2026-12-05: only ask the AI about
  * setups the rules could accept).
  */
@@ -271,7 +272,8 @@ export const MAX_SHOWN_CONFIDENCE = 95;
  */
 export function confirmSetup(
   a: PairAnalysis,
-  s: { direction: 'BUY' | 'SELL'; entry: number; ratio: number; confidence: number }
+  s: { direction: 'BUY' | 'SELL'; entry: number; ratio: number; confidence: number },
+  t: { minConfidence: number; minFactors: number; maxShownConfidence: number } = { minConfidence: 85, minFactors: 3, maxShownConfidence: MAX_SHOWN_CONFIDENCE }
 ) {
   let confidence = s.confidence || 70;
   const factors: string[] = [];
@@ -304,10 +306,10 @@ export function confirmSetup(
   const raw = Math.round(Math.max(0, Math.min(100, confidence)));
   return {
     /** what subscribers see */
-    confidence: Math.min(raw, MAX_SHOWN_CONFIDENCE),
+    confidence: Math.min(raw, t.maxShownConfidence),
     rawConfidence: raw,
     /** verified in code only */
     factors,
-    validated: raw >= 85 && factors.length >= 3
+    validated: raw >= t.minConfidence && factors.length >= t.minFactors
   };
 }
