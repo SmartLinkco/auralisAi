@@ -244,7 +244,7 @@ export function TrackRecordView({ act }: { act: Act }) {
       <h2 id={id}>{title}</h2>
       {rows.length ? (
         <div className={s.tableWrap}>
-          <table className={`${s.table} ${s.numTable}`}>
+          <table className={`${s.table} ${s.numTable} ${s.stack}`}>
             <thead>
               <tr>
                 <th scope="col">{first}</th>
@@ -261,13 +261,13 @@ export function TrackRecordView({ act }: { act: Act }) {
               {rows.map(r => (
                 <tr key={r.key}>
                   <th scope="row">{label ? label(r.key) : r.key}</th>
-                  <td>{r.signals}</td>
-                  <td>{r.tp}</td>
-                  <td>{r.sl}</td>
-                  <td>{r.expired}</td>
-                  <td>{pct(r.winRate)}</td>
-                  <td className={r.pips > 0 ? s.ok : r.pips < 0 ? s.bad : undefined}>{signed(r.pips)}</td>
-                  <td>
+                  <td data-label="Signals">{r.signals}</td>
+                  <td data-label="TP">{r.tp}</td>
+                  <td data-label="SL">{r.sl}</td>
+                  <td data-label="Expired">{r.expired}</td>
+                  <td data-label="Take profit rate">{pct(r.winRate)}</td>
+                  <td data-label="Net pips" className={r.pips > 0 ? s.ok : r.pips < 0 ? s.bad : undefined}>{signed(r.pips)}</td>
+                  <td data-label="Best / worst">
                     {signed(r.best)} / {signed(r.worst)}
                   </td>
                 </tr>

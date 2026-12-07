@@ -241,7 +241,7 @@ export function MemberView({ id, role, act, toast, onBack }: { id: string; role:
           <h2 id="h-pay">Payments</h2>
           {d.payments.length ? (
             <div className={s.tableWrap}>
-              <table className={s.table}>
+              <table className={`${s.table} ${s.stack} ${s.stack2}`}>
                 <thead>
                   <tr>
                     <th scope="col">Date</th>
@@ -254,13 +254,13 @@ export function MemberView({ id, role, act, toast, onBack }: { id: string; role:
                   {d.payments.map(p => (
                     <tr key={p.reference}>
                       <td>{dateTime(p.paidAt)}</td>
-                      <td>
+                      <td data-label="Amount">
                         {p.currency} {ghs(p.amountMinor / 100)}
                       </td>
-                      <td className={p.status === 'success' ? s.ok : p.status === 'failed' ? s.bad : undefined}>
+                      <td data-label="Status" className={p.status === 'success' ? s.ok : p.status === 'failed' ? s.bad : undefined}>
                         {p.status === 'success' ? 'Paid' : p.status === 'failed' ? 'Failed' : 'Refunded'}
                       </td>
-                      <td className={s.mono}>{p.reference}</td>
+                      <td className={`${s.mono} ${s.wide}`} data-label="Paystack reference">{p.reference}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -207,7 +207,7 @@ export function SignalsView({ role, act, toast }: { role: Role; act: Act; toast:
         <h2 id="h-list">Published signals</h2>
         {d.signals.length ? (
           <div className={s.tableWrap}>
-            <table className={s.table}>
+            <table className={`${s.table} ${s.stack}`}>
               <thead>
                 <tr>
                   <th scope="col">Sent</th>
@@ -233,13 +233,13 @@ export function SignalsView({ role, act, toast }: { role: Role; act: Act; toast:
                         {dateTime(x.createdAt)}
                         <small>{x.generator === 'manual' ? 'Manual' : `Confidence ${x.confidence ?? '—'}`}</small>
                       </td>
-                      <td>
+                      <td data-label="Signal">
                         {x.direction ? <span className={`dir dir-${x.direction}`}>{x.direction}</span> : null} {x.pair}
                       </td>
-                      <td className={s.mono}>{price(x.pair, x.entry)}</td>
-                      <td className={s.mono}>{price(x.pair, x.stopLoss)}</td>
-                      <td className={s.mono}>{price(x.pair, x.takeProfit)}</td>
-                      <td>
+                      <td className={s.mono} data-label="Entry">{price(x.pair, x.entry)}</td>
+                      <td className={s.mono} data-label="Stop loss">{price(x.pair, x.stopLoss)}</td>
+                      <td className={s.mono} data-label="Take profit">{price(x.pair, x.takeProfit)}</td>
+                      <td data-label="Result">
                         {open ? (
                           <span className="pill pill-live">Open</span>
                         ) : (
@@ -257,7 +257,7 @@ export function SignalsView({ role, act, toast }: { role: Role; act: Act; toast:
                         )}
                       </td>
                       {canAct ? (
-                        <td>
+                        <td className={s.wide}>
                           {open ? (
                             <div className={s.actions}>
                               <button type="button" className="btn btn-ghost" onClick={() => setPending({ cancel: x.id, label })}>

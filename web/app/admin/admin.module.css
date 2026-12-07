@@ -169,6 +169,16 @@
   background: var(--surface);
 }
 
+/* on desktop the panel is just a wrapper; on phones it becomes the drop-down menu */
+.menuPanel {
+  display: contents;
+}
+
+.menuBtn,
+.scrim {
+  display: none;
+}
+
 .nav {
   display: grid;
   gap: 2px;
@@ -1013,56 +1023,174 @@
   font-weight: 400;
 }
 
+/* ---------- tables as stacked rows on phones ---------- */
+
+@media (max-width: 640px) {
+  .stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .stack,
+  .stack tbody {
+    display: block;
+  }
+
+  .stack tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 14px;
+    padding: 14px 16px;
+  }
+
+  .stack.stack2 tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stack tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+
+  .stack td,
+  .stack tbody th {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* the first cell names the row */
+  .stack tr > :first-child,
+  .stack .wide {
+    grid-column: 1 / -1;
+  }
+
+  .stack tr > :first-child {
+    font-weight: 600;
+  }
+
+  .stack tr > :first-child small {
+    font-weight: 400;
+  }
+
+  .stack td:empty {
+    display: none;
+  }
+
+  .stack .actions {
+    justify-content: flex-start;
+  }
+
+  .stack select {
+    width: 100%;
+  }
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 900px) {
   .app {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
+  /* compact bar: brand on the left, current section + menu on the right */
   .side {
     position: sticky;
-    z-index: 10;
+    z-index: 20;
     height: auto;
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     gap: var(--s-3);
-    padding: var(--s-3) var(--gutter);
+    min-height: 60px;
+    padding: 10px var(--gutter);
     border-right: 0;
     border-bottom: 1px solid var(--line);
-    overflow-x: auto;
   }
 
-  .nav {
-    display: flex;
+  .menuBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    cursor: pointer;
   }
 
-  .nav button {
-    white-space: nowrap;
+  .menuBtn svg {
+    transition: transform 180ms var(--ease-out);
   }
 
-  .who {
-    margin: 0 0 0 auto;
-    padding: 0;
-    border: 0;
+  .side[data-open='true'] .menuBtn svg {
+    transform: rotate(180deg);
   }
 
-  .who strong,
-  .who > span {
+  .menuPanel {
     display: none;
   }
 
-  .who :global(.btn) {
+  .side[data-open='true'] .menuPanel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: grid;
+    gap: var(--s-4);
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+    padding: var(--s-3) var(--gutter) var(--s-5);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .nav button {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+
+  .who {
     margin: 0;
+  }
+
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgb(10 15 30 / 0.35);
+  }
+
+  .control :global(.btn) {
+    flex: 1 1 auto;
   }
 
   .split {
     grid-template-columns: 1fr;
   }
 
-  .brandText {
-    display: none;
-  }
 
   /* two figures per row; dividers follow the rows, not the source order */
   .figures {

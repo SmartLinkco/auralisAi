@@ -1,6 +1,6 @@
 'use client';
 
-import { BarChart3, ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Send, SlidersHorizontal, Users, UserCog } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Send, SlidersHorizontal, Users, UserCog } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
 import { Dialog, Spinner } from '@/components/dialog';
@@ -32,6 +32,13 @@ type Toast = { id: number; text: string; kind: 'info' | 'error' };
 export default function AdminPage() {
   const [me, setMe] = useState<AdminMe | null>(null);
   const [section, setSection] = useState<Section>('overview');
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [stepUp, setStepUp] = useState<{ resolve: (ok: boolean) => void } | null>(null);
 
@@ -89,16 +96,36 @@ export default function AdminPage() {
 
   return (
     <div className={s.app}>
-      <aside className={s.side}>
+      <aside className={s.side} data-open={menu}>
         <a className="brand" href="/admin">
           <img src="/auralis.png" alt="" width={28} height={28} />
           <span className={s.brandText}>
             Auralis AI<span className={s.tag}>Admin</span>
           </span>
         </a>
+        <button
+          type="button"
+          className={s.menuBtn}
+          aria-expanded={menu}
+          aria-controls="admin-menu"
+          onClick={() => setMenu(!menu)}
+        >
+          {visible.find(n => n.id === section)?.label ?? 'Menu'}
+          <ChevronDown size={16} aria-hidden />
+        </button>
+        <div id="admin-menu" className={s.menuPanel}>
         <nav className={s.nav} aria-label="Admin">
           {visible.map(n => (
-            <button key={n.id} type="button" aria-current={section === n.id ? 'page' : undefined} onClick={() => setSection(n.id)}>
+            <button
+              key={n.id}
+              type="button"
+              aria-current={section === n.id ? 'page' : undefined}
+              onClick={() => {
+                setSection(n.id);
+                setMenu(false);
+                window.scrollTo({ top: 0 });
+              }}
+            >
               {n.icon}
               {n.label}
             </button>
@@ -115,11 +142,13 @@ export default function AdminPage() {
               aria-label="Log out"
               onClick={() => void adminApi.logout().then(toLogin)}
             >
-              <LogOut size={16} aria-hidden /> <span className={s.brandText}>Log out</span>
+              <LogOut size={16} aria-hidden /> Log out
             </button>
           </div>
         </div>
+        </div>
       </aside>
+      {menu ? <div className={s.scrim} aria-hidden onClick={() => setMenu(false)} /> : null}
 
       <main id="main" className={s.main}>
         {section === 'overview' ? <OverviewView role={role} act={act} /> : null}
@@ -639,7 +668,7 @@ function TeamView({ me, act, toast }: { me: AdminMe; act: Act; toast: (t: string
         </p>
       ) : (
         <div className={s.tableWrap}>
-          <table className={s.table}>
+          <table className={`${s.table} ${s.stack} ${s.stack2}`}>
             <caption className="sr-only">Admin team</caption>
             <thead>
               <tr>
@@ -662,7 +691,7 @@ function TeamView({ me, act, toast }: { me: AdminMe; act: Act; toast: (t: string
                       {self ? <span className="muted"> (you)</span> : null}
                       <small>{a.email}</small>
                     </td>
-                    <td>
+                    <td data-label="Role">
                       {self ? (
                         ROLE_NAMES[a.role]
                       ) : (
@@ -680,12 +709,12 @@ function TeamView({ me, act, toast }: { me: AdminMe; act: Act; toast: (t: string
                         </select>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       {status(a)}
                       <small>{a.authenticator ? 'Authenticator set up' : 'No authenticator yet'}</small>
                     </td>
-                    <td>{a.lastLoginAt ? ago(a.lastLoginAt) : 'Never'}</td>
-                    <td>
+                    <td data-label="Last login">{a.lastLoginAt ? ago(a.lastLoginAt) : 'Never'}</td>
+                    <td className={s.wide}>
                       {self ? null : (
                         <div className={s.actions}>
                           {a.authenticator ? (
