@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutGrid, LogOut, RefreshCw, Search, Users, UserCog } from 'lucide-react';
+import { ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Users, UserCog } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
 import { Dialog, Spinner } from '@/components/dialog';
@@ -20,8 +20,11 @@ import type { Result } from '@/lib/api';
 import { ago, date, ghs } from '@/lib/format';
 import { marketOpen } from '@/lib/trading';
 import s from './admin.module.css';
+import { MemberView } from './member';
+import type { Act } from './shared';
+import { OUTCOME_TEXT, SignalsView } from './signals';
 
-type Section = 'overview' | 'members' | 'team';
+type Section = 'overview' | 'members' | 'signals' | 'team';
 type Toast = { id: number; text: string; kind: 'info' | 'error' };
 
 export default function AdminPage() {
@@ -74,6 +77,7 @@ export default function AdminPage() {
   const nav: Array<{ id: Section; label: string; icon: React.ReactNode; roles: Role[] }> = [
     { id: 'overview', label: 'Overview', icon: <LayoutGrid size={18} aria-hidden />, roles: ['owner', 'support', 'analyst', 'finance', 'viewer'] },
     { id: 'members', label: 'Members', icon: <Users size={18} aria-hidden />, roles: ['owner', 'support', 'finance', 'viewer'] },
+    { id: 'signals', label: 'Signals', icon: <LineChart size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'] },
     { id: 'team', label: 'Team', icon: <UserCog size={18} aria-hidden />, roles: ['owner'] }
   ];
   const visible = nav.filter(n => n.roles.includes(role));
@@ -114,7 +118,8 @@ export default function AdminPage() {
 
       <main id="main" className={s.main}>
         {section === 'overview' ? <OverviewView role={role} act={act} /> : null}
-        {section === 'members' ? <MembersView act={act} /> : null}
+        {section === 'members' ? <MembersView act={act} role={role} toast={toast} /> : null}
+        {section === 'signals' ? <SignalsView act={act} role={role} toast={toast} /> : null}
         {section === 'team' && role === 'owner' ? <TeamView me={me} act={act} toast={toast} /> : null}
       </main>
 
@@ -134,7 +139,6 @@ export default function AdminPage() {
   );
 }
 
-type Act = <T>(fn: () => Promise<Result<T>>) => Promise<Result<T>>;
 
 /* ---------- step-up ---------- */
 
@@ -207,20 +211,6 @@ function StepUpDialog({ open, onDone }: { open: boolean; onDone: (ok: boolean) =
 
 /* ---------- overview ---------- */
 
-const OUTCOME_TEXT: Record<string, string> = {
-  published: 'Signal published',
-  would_publish: 'Would publish (dry run)',
-  no_setup: 'No setup passed the checks',
-  rejected: 'Setup failed the checks',
-  ai_declined: 'Review declined the setup',
-  recent_signal: 'Skipped: signal sent recently',
-  locked: 'Skipped: a run was in progress',
-  market_closed: 'Market closed',
-  failed: 'Failed',
-  not_configured: 'Not configured',
-  skipped: 'Nothing to check',
-  done: 'Checked open signals'
-};
 
 function jobLine(run: JobRun | null, everyMinutes: number, onlyWhenOpen: boolean) {
   if (!run) return { text: 'No runs recorded yet', tone: s.warnTxt };
@@ -432,8 +422,17 @@ function RevenueBars({ byDay }: { byDay: Array<{ day: string; ghs: number }> }) 
 
 /* ---------- members ---------- */
 
-function MembersView({ act }: { act: Act }) {
-  const [q, setQ] = useState('');
+function MembersView({ act, role, toast }: { act: Act; role: Role; toast: (t: string, k?: 'info' | 'error') => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (open) return <MemberView id={open} role={role} act={act} toast={toast} onBack={() => setOpen(null)} />;
+  return <MemberSearch act={act} onOpen={setOpen} />;
+}
+
+// search state survives opening a member and coming back
+let lastQuery = '';
+
+function MemberSearch({ act, onOpen }: { act: Act; onOpen: (id: string) => void }) {
+  const [q, setQ] = useState(lastQuery);
   const [rows, setRows] = useState<MemberRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
@@ -442,6 +441,7 @@ function MembersView({ act }: { act: Act }) {
 
   useEffect(() => {
     const term = q.trim();
+    lastQuery = q;
     if (term.length < 2) return setRows(null);
     const t = setTimeout(async () => {
       setBusy(true);
@@ -491,13 +491,18 @@ function MembersView({ act }: { act: Act }) {
                 <th scope="col">Phone</th>
                 <th scope="col">Plan</th>
                 <th scope="col">Joined</th>
+                <th scope="col">
+                  <span className="sr-only">Open</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map(m => (
-                <tr key={m.id}>
+                <tr key={m.id} className={s.clickRow} onClick={() => onOpen(m.id)}>
                   <td>
-                    {m.name || '—'}
+                    <button type="button" className={s.rowLink} onClick={() => onOpen(m.id)}>
+                      {m.name || m.email}
+                    </button>
                     <small>{m.email}</small>
                   </td>
                   <td className={s.mono}>{m.phone ?? '—'}</td>
@@ -513,6 +518,9 @@ function MembersView({ act }: { act: Act }) {
                     )}
                   </td>
                   <td>{date(m.createdAt)}</td>
+                  <td className={s.chev}>
+                    <ChevronRight size={18} aria-hidden />
+                  </td>
                 </tr>
               ))}
             </tbody>

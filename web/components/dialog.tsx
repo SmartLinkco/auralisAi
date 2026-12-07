@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 /**
  * Native <dialog>: the browser traps focus, closes on Escape and restores focus to the
@@ -22,6 +22,7 @@ export function Dialog({
   actions?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = `dialog-title${useId()}`;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -32,14 +33,14 @@ export function Dialog({
     <dialog
       ref={ref}
       className="dialog"
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onClose={onClose}
       onClick={e => {
         if (e.target === ref.current) onClose(); // click on the backdrop
       }}
     >
       <div className="dialog-head">
-        <h2 id="dialog-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
           <X size={18} aria-hidden />
         </button>

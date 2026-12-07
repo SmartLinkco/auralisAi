@@ -72,7 +72,57 @@ export interface AdminRow {
   createdAt: string;
 }
 
+export interface MemberDetail {
+  member: {
+    id: string;
+    email: string;
+    name: string;
+    phone: string | null;
+    status: 'active' | 'suspended' | 'deleted';
+    signalEmails: boolean;
+    signalSms: boolean;
+    createdAt: string;
+  };
+  plan: { premium: boolean; plan: string; billing: string | null; status: string | null; expiresAt: string | null; renews: boolean };
+  logins: Array<{ at: string; ip: string | null; userAgent: string | null }>;
+  deliveries30d: Array<{ channel: string; n: number; last: string }>;
+  payments: Array<{ reference: string; amountMinor: number; currency: string; status: string; paidAt: string | null }> | null;
+  history: Array<{ at: string; action: string; details: Record<string, unknown> | null; byAdmin: boolean }>;
+}
+
+export interface SignalsState {
+  schedule: { paused: boolean; reason?: string; at?: string; by?: string; marketOpen: boolean; configured: boolean };
+  runs: JobRun[];
+  manualRuns: JobRun[];
+  signals: Array<{
+    id: string;
+    createdAt: string;
+    pair: string | null;
+    direction: 'BUY' | 'SELL' | null;
+    entry: number | null;
+    stopLoss: number | null;
+    takeProfit: number | null;
+    confidence: number | null;
+    generator: string;
+    status: string;
+    result: string | null;
+    pips: number | null;
+    closedAt: string | null;
+  }>;
+}
+
 const ADMIN_MESSAGES: Record<string, string> = {
+  grant_limit: 'Support can give up to 7 days. Ask the Owner for longer.',
+  not_active: 'This account is suspended or deleted, so it cannot log in.',
+  cooldown: 'A code was sent less than a minute ago. Wait a moment and try again.',
+  already_suspended: 'This account is already suspended.',
+  already_active: 'This account is already active.',
+  market_closed: 'The forex market is closed (Friday 21:00 to Sunday 22:00 UTC). Runs are refused until it opens.',
+  not_configured: 'The signal job is not configured on this server.',
+  already_paused: 'The hourly run is already paused.',
+  already_running: 'The hourly run is already running.',
+  not_open: 'Only open signals can be cancelled.',
+  not_found: 'Not found. It may have been deleted.',
   admin_auth_required: 'Your admin session has ended. Please log in again.',
   locked: 'Too many wrong authenticator codes. The account is locked for 15 minutes.',
   invalid_code: "That code isn't right. Check the time on your phone and try the newest code.",
@@ -104,7 +154,12 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   const error = typeof data.error === 'string' ? data.error : 'internal_error';
   const generic = messageFor(error, data);
   // the member wording for invalid_code talks about emails; keep it for the email step
-  const message = (error === 'invalid_code' && 'attemptsLeft' in data) || !(error in ADMIN_MESSAGES) ? generic : ADMIN_MESSAGES[error]!;
+  const message =
+    typeof data.message === 'string' && error === 'invalid_input'
+      ? data.message
+      : (error === 'invalid_code' && 'attemptsLeft' in data) || !(error in ADMIN_MESSAGES)
+        ? generic
+        : ADMIN_MESSAGES[error]!;
   return { ok: false, error, message, status: res.status, retryAfter: data.retryAfter as number | undefined };
 }
 
@@ -123,6 +178,19 @@ export const adminApi = {
   invite: (email: string, role: Role) => call<{ id: string }>('/admin/admins', { body: { email, role } }),
   changeAdmin: (id: string, change: { role?: Role; status?: 'active' | 'disabled' }) =>
     call<object>(`/admin/admins/${id}`, { method: 'PATCH', body: change }),
+  member: (id: string) => call<MemberDetail>(`/admin/members/${id}`),
+  editMember: (id: string, body: { name?: string; phone?: string | null; signalEmails?: boolean; signalSms?: boolean }) =>
+    call<object>(`/admin/members/${id}`, { method: 'PATCH', body }),
+  resendCode: (id: string) => call<object>(`/admin/members/${id}/resend-code`, { method: 'POST' }),
+  grantPremium: (id: string, days: number, reason: string) =>
+    call<{ expiresAt: string }>(`/admin/members/${id}/premium`, { body: { days, reason } }),
+  setSuspended: (id: string, suspend: boolean, reason: string) =>
+    call<object>(`/admin/members/${id}/${suspend ? 'suspend' : 'restore'}`, { body: { reason } }),
+  deleteMember: (id: string, reason: string) => call<object>(`/admin/members/${id}/delete`, { body: { reason } }),
+  signals: () => call<SignalsState>('/admin/signals'),
+  runSignals: () => call<{ result: { outcome: string; pair?: string; reason?: string } }>('/admin/signals/run', { method: 'POST' }),
+  setPaused: (pause: boolean, reason: string) => call<object>(`/admin/signals/${pause ? 'pause' : 'resume'}`, { body: { reason } }),
+  cancelSignal: (id: string, reason: string) => call<object>(`/admin/signals/${id}/cancel`, { body: { reason } }),
   resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' })
 };
 

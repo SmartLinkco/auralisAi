@@ -299,6 +299,14 @@ export const adminSessions = pgTable(
   t => [index('admin_sessions_admin_idx').on(t.adminId)]
 );
 
+/** Operational switches the admin changes (P5-06), e.g. signals_paused. One row per key. */
+export const appSettings = pgTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedByAdminId: uuid('updated_by_admin_id').references(() => admins.id, { onDelete: 'set null' })
+});
+
 // ---------- operations ----------
 
 export const auditLog = pgTable(

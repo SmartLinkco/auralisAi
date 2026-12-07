@@ -10,9 +10,10 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/routes.js';
-import { auditLog, sessions, signalOutcomes, signals, subscriptions, users } from '../db/schema.js';
+import { auditLog, signalOutcomes, signals, subscriptions, users } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { log } from '../lib/observe.js';
+import { deleteAccount } from './delete.js';
 
 const enquirySchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -91,45 +92,9 @@ export function accountRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
   });
 
   app.post('/me/delete', requireSession, async c => {
-    const user = c.get('user');
-    const { sub } = await currentPlan(user.id);
-    // Stop renewals first: if Paystack can't be told, keep the account rather than go on
-    // charging someone for an account they deleted.
-    if (sub?.status === 'active' && sub.paystackSubscriptionCode) {
-      if (!sub.paystackEmailToken) return c.json({ ok: false, error: 'cancel_unavailable' }, 409);
-      try {
-        await deps.paystack.disableSubscription(sub.paystackSubscriptionCode, sub.paystackEmailToken);
-      } catch (err) {
-        log('error', 'paystack disable on delete failed', { userId: user.id, err });
-        return c.json({ ok: false, error: 'payment_provider_error' }, 502);
-      }
-    }
-    const now = deps.now();
-    await db.transaction(async tx => {
-      if (sub) {
-        await tx.update(subscriptions).set({ status: 'cancelled', updatedAt: now }).where(eq(subscriptions.id, sub.id));
-      }
-      // Personal data removed; the row stays for payment records. The email is freed so the
-      // person can sign up again.
-      await tx
-        .update(users)
-        .set({
-          email: `deleted+${user.id}@deleted.invalid`,
-          name: '',
-          phone: null,
-          status: 'deleted',
-          signalEmails: false,
-          signalSms: false,
-          deletedAt: now,
-          updatedAt: now
-        })
-        .where(eq(users.id, user.id));
-      await tx
-        .update(sessions)
-        .set({ revokedAt: now })
-        .where(and(eq(sessions.userId, user.id), sql`${sessions.revokedAt} is null`));
-      await tx.insert(auditLog).values({ action: 'account_deleted', actorUserId: user.id, details: {} });
-    });
+    const outcome = await deleteAccount(deps, c.get('user').id, { userId: c.get('user').id });
+    if (outcome === 'cancel_unavailable') return c.json({ ok: false, error: 'cancel_unavailable' }, 409);
+    if (outcome === 'payment_provider_error') return c.json({ ok: false, error: 'payment_provider_error' }, 502);
     return c.json({ ok: true });
   });
 

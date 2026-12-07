@@ -43,6 +43,13 @@
       "when": 1796599650545,
       "tag": "0005_admin_back_office",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796601745949,
+      "tag": "0006_app_settings",
+      "breakpoints": true
     }
   ]
 }

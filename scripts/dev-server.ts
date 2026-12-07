@@ -32,6 +32,13 @@ const PAYSTACK_SECRET = 'sk_test_local_dev_server';
 const client = new PGlite();
 const db = drizzle(client, { schema });
 await migrate(db, { migrationsFolder: './drizzle' });
+// A sample member for the admin's Members screen.
+{
+  const [ama] = await db.insert(schema.users).values({ email: 'ama.mensah@example.com', name: 'Ama Mensah', phone: '+233241234567' }).returning();
+  await db.insert(schema.subscriptions).values({ userId: ama!.id, plan: 'free' });
+  await db.insert(schema.payments).values({ userId: ama!.id, reference: 'dev_ama_1', amountMinor: 29900, currency: 'GHS', status: 'success', paidAt: new Date(Date.now() - 40 * 864e5) });
+}
+
 // A local Owner for /admin: log in as owner@auralis.local (the codes print here).
 {
   const [owner] = await db.insert(schema.users).values({ email: 'owner@auralis.local', name: 'Local Owner' }).returning();

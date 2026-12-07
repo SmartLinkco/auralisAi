@@ -510,6 +510,101 @@
   font-size: 0.875rem;
 }
 
+.clickRow {
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out);
+}
+
+.clickRow:hover {
+  background: var(--surface-2);
+}
+
+.rowLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 560;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.chev {
+  width: 1%;
+  color: var(--ink-3);
+}
+
+/* label / value rows, hairline divided */
+.facts {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--s-4);
+  padding: var(--s-3) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.facts dt {
+  color: var(--ink-2);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.editForm {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 460px;
+}
+
+.dayChoices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-2);
+}
+
+.dayChoices :global(.choice) {
+  padding: 10px 12px;
+}
+
+/* the schedule switch: one band with state on the left, actions on the right */
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+  padding: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.control h2 {
+  font-size: 1.0625rem;
+  font-weight: 640;
+}
+
+.control p {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  max-width: 62ch;
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 900px) {
@@ -593,5 +688,13 @@
   .qrRow {
     grid-template-columns: 1fr;
     justify-items: start;
+  }
+
+  .facts > div {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+
+  .dayChoices {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
