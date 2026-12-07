@@ -1104,8 +1104,10 @@
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 900px) {
+  /* bar takes only its own height; the page gets the rest, however short */
   .app {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   /* compact bar: brand on the left, current section + menu on the right */

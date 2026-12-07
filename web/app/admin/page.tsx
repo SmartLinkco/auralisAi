@@ -506,7 +506,7 @@ function MemberSearch({ act, onOpen }: { act: Act; onOpen: (id: string) => void 
           id="member-q"
           className="input"
           type="search"
-          placeholder="ama@example.com, Ama Mensah or 024 123 4567"
+          placeholder="Email, name or phone"
           value={q}
           onChange={e => setQ(e.target.value)}
           autoComplete="off"
