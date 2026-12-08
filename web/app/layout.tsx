@@ -11,7 +11,14 @@ export const metadata: Metadata = {
   title: { default: 'Auralis AI: forex signals with every level checked', template: '%s · Auralis AI' },
   description:
     'Forex signals from real prices: entry, stop loss and take profit checked by fixed rules, sent by SMS and email. Start free; Premium GHS 299 a month by mobile money.',
-  icons: { icon: '/favicon.svg' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/favicon.svg', type: 'image/svg+xml' }
+    ],
+    apple: '/apple-touch-icon.png'
+  },
+  manifest: '/site.webmanifest',
   openGraph: {
     type: 'website',
     siteName: 'Auralis AI',
