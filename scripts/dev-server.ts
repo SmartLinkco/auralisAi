@@ -11,6 +11,7 @@
  * - A sample signal and tip are added so the dashboard has something to show.
  * Nothing touches Neon, Resend, Paystack, Kalert or Upstash.
  */
+import { eq } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -180,6 +181,30 @@ app = createApp(deps);
     { ...base, pair: 'GBP/USD', direction: 'BUY', entry: '1.3000', stopLoss: '1.2900', takeProfit: '1.3200', confidence: 55, reason: 'Breakout attempt.', status: 'rejected', rejectReason: 'Entry 1.3 is 2.36% from the price 1.27; the limit is 0.3%.', createdAt: new Date(Date.now() - 3 * 3600e3) }
   ] as never);
   await db.insert(schema.auditLog).values({ action: 'grok_trigger', details: { outcome: 'started', status: 200, pairs: 9 }, createdAt: new Date(Date.now() - 3.1 * 3600e3) });
+}
+
+// Sample auto-trading for kofi@auralis.local (Premium): one connected demo account with activity.
+{
+  const [kofi] = await db.insert(schema.users).values({ email: 'kofi@auralis.local', name: 'Kofi Boateng', phone: '+233201234567' }).returning();
+  await db.insert(schema.subscriptions).values({ userId: kofi!.id, plan: 'premium', billing: 'monthly', expiresAt: new Date(Date.now() + 20 * 864e5) });
+  const { DEFAULT_SETTINGS } = await import('../src/autotrade/settings.js');
+  const [acct] = await db
+    .insert(schema.tradingAccounts)
+    .values({
+      userId: kofi!.id, label: 'Exness demo', keyHash: 'dev-only', keyPrefix: 'aur_Xk3f9Q', enabled: true, enabledAt: new Date(Date.now() - 3 * 864e5),
+      consentAt: new Date(Date.now() - 3 * 864e5), settings: DEFAULT_SETTINGS, broker: 'Exness Technologies Ltd', server: 'Exness-MT5Trial9', login: '81234567',
+      accountType: 'demo', currency: 'USD', balance: '10234.50', equity: '10251.10', eaVersion: '1.00', lastSeenAt: new Date(Date.now() - 20_000)
+    })
+    .returning();
+  const sigs = await db.select().from(schema.signals).where(eq(schema.signals.type, 'signal')).limit(3);
+  const rows = [
+    { status: 'filled', lots: '0.17', price: '1.10012', ticket: '5512901' },
+    { status: 'closed', lots: '0.12', profit: '48.20', ticket: '5512644' },
+    { status: 'skipped', reason: 'Price is 7.4 pips from the entry (your limit is 5.0)' }
+  ] as const;
+  for (const [i, s] of sigs.entries()) {
+    await db.insert(schema.tradeExecutions).values({ accountId: acct!.id, signalId: s.id, ...rows[i % rows.length], createdAt: new Date(Date.now() - (i + 1) * 5 * 3600e3) } as never);
+  }
 }
 
 const types: Record<string, string> = {

@@ -1,6 +1,6 @@
 'use client';
 
-import { BarChart3, Bot, ChevronDown, ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Send, SlidersHorizontal, Users, UserCog } from 'lucide-react';
+import { BarChart3, Bot, Zap, ChevronDown, ChevronRight, LayoutGrid, LineChart, LogOut, RefreshCw, Search, Send, SlidersHorizontal, Users, UserCog } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
 import { Dialog, Spinner } from '@/components/dialog';
@@ -22,12 +22,13 @@ import { marketOpen } from '@/lib/trading';
 import s from './admin.module.css';
 import { MemberView } from './member';
 import { PublishView } from './publish';
+import { AutotradeView } from './autotrade';
 import { GrokView } from './grok';
 import { StrategyView, TrackRecordView } from './strategy';
 import type { Act } from './shared';
 import { OUTCOME_TEXT, SignalsView } from './signals';
 
-type Section = 'overview' | 'members' | 'signals' | 'publish' | 'strategy' | 'record' | 'grok' | 'team';
+type Section = 'overview' | 'members' | 'signals' | 'publish' | 'strategy' | 'record' | 'grok' | 'autotrade' | 'team';
 type Toast = { id: number; text: string; kind: 'info' | 'error' };
 
 export default function AdminPage() {
@@ -92,6 +93,7 @@ export default function AdminPage() {
     { id: 'strategy', label: 'Strategy', icon: <SlidersHorizontal size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'], group: 'Signals' },
     { id: 'record', label: 'Track record', icon: <BarChart3 size={18} aria-hidden />, roles: ['owner', 'analyst', 'finance', 'viewer'], group: 'Monitor' },
     { id: 'grok', label: 'Grok research', icon: <Bot size={18} aria-hidden />, roles: ['owner', 'analyst', 'viewer'], group: 'Signals' },
+    { id: 'autotrade', label: 'Auto-trading', icon: <Zap size={18} aria-hidden />, roles: ['owner', 'support', 'analyst', 'viewer'], group: 'Signals' },
     { id: 'team', label: 'Team', icon: <UserCog size={18} aria-hidden />, roles: ['owner'], group: 'People' }
   ];
   const ORDER: Section[] = ['overview', 'record', 'signals', 'publish', 'strategy', 'grok', 'members', 'team'];
@@ -168,6 +170,7 @@ export default function AdminPage() {
         {section === 'strategy' ? <StrategyView act={act} role={role} toast={toast} /> : null}
         {section === 'record' ? <TrackRecordView act={act} /> : null}
         {section === 'grok' ? <GrokView act={act} role={role} /> : null}
+        {section === 'autotrade' ? <AutotradeView act={act} role={role} toast={toast} /> : null}
         {section === 'publish' && (role === 'owner' || role === 'analyst') ? <PublishView act={act} toast={toast} /> : null}
         {section === 'team' && role === 'owner' ? <TeamView me={me} act={act} toast={toast} /> : null}
       </main>

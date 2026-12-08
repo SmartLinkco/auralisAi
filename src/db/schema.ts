@@ -393,3 +393,72 @@ export const shadowSignals = pgTable(
   },
   t => [index('shadow_signals_created_idx').on(t.createdAt), index('shadow_signals_status_idx').on(t.status)]
 );
+
+// ---------- auto-trading (Premium) ----------
+
+export const tradingPlatform = pgEnum('trading_platform', ['mt5']);
+export const executionStatus = pgEnum('execution_status', ['sent', 'placed', 'filled', 'skipped', 'failed', 'closed', 'cancelled']);
+
+/**
+ * A member's MetaTrader account, connected through the Auralis Expert Advisor (EA) the member runs
+ * in their own terminal. Auralis never holds broker logins: the EA authenticates with a key that is
+ * stored here only as a hash, asks for new signals and places trades itself. Broker details are
+ * what the EA reports, for display.
+ */
+export const tradingAccounts = pgTable(
+  'trading_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    platform: tradingPlatform('platform').notNull().default('mt5'),
+    keyHash: text('key_hash').notNull().unique(),
+    keyPrefix: text('key_prefix').notNull(),
+    /** the member's on/off switch; signals published before enabledAt are never executed */
+    enabled: boolean('enabled').notNull().default(false),
+    enabledAt: timestamp('enabled_at', { withTimezone: true }),
+    /** when the member accepted the auto-trading risk notice */
+    consentAt: timestamp('consent_at', { withTimezone: true }),
+    /** pairs, sizing, limits: see src/autotrade/settings.ts */
+    settings: jsonb('settings').notNull(),
+    // reported by the EA
+    broker: text('broker'),
+    server: text('server'),
+    login: text('login'),
+    accountType: text('account_type'), // 'demo' | 'real' | 'contest'
+    currency: text('currency'),
+    balance: numeric('balance', { precision: 18, scale: 2 }),
+    equity: numeric('equity', { precision: 18, scale: 2 }),
+    eaVersion: text('ea_version'),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true })
+  },
+  t => [index('trading_accounts_user_idx').on(t.userId)]
+);
+
+/** What happened to one signal on one connected account. One row per account and signal. */
+export const tradeExecutions = pgTable(
+  'trade_executions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => tradingAccounts.id, { onDelete: 'cascade' }),
+    signalId: uuid('signal_id')
+      .notNull()
+      .references(() => signals.id, { onDelete: 'cascade' }),
+    status: executionStatus('status').notNull(),
+    reason: text('reason'),
+    ticket: text('ticket'),
+    lots: numeric('lots', { precision: 12, scale: 2 }),
+    price: numeric('price', { precision: 18, scale: 8 }),
+    profit: numeric('profit', { precision: 18, scale: 2 }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt()
+  },
+  t => [uniqueIndex('trade_executions_account_signal_uq').on(t.accountId, t.signalId), index('trade_executions_created_idx').on(t.createdAt)]
+);

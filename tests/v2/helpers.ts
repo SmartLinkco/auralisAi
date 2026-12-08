@@ -13,7 +13,7 @@ import { memoryLimiter } from '../../src/services/rateLimit.js';
 export const PAYSTACK_TEST_SECRET = 'sk_test_fake_for_tests';
 
 export const TABLES =
-  'users, sessions, otp_codes, subscriptions, payments, webhook_events, signals, signal_outcomes, signal_deliveries, audit_log, api_keys, admins, admin_sessions, app_settings, grok_reports, shadow_signals';
+  'users, sessions, otp_codes, subscriptions, payments, webhook_events, signals, signal_outcomes, signal_deliveries, audit_log, api_keys, admins, admin_sessions, app_settings, grok_reports, shadow_signals, trading_accounts, trade_executions';
 
 /** One migrated in-process Postgres per test file. */
 export async function createTestDb() {

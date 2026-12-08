@@ -235,6 +235,8 @@ const ADMIN_MESSAGES: Record<string, string> = {
   market_closed: 'The forex market is closed (Friday 21:00 to Sunday 22:00 UTC). Runs are refused until it opens.',
   not_configured: 'The signal job is not configured on this server.',
   already_paused: 'The hourly run is already paused.',
+  autotrade_already_paused: 'Auto-trading is already paused.',
+  autotrade_already_running: 'Auto-trading is already running.',
   already_running: 'The hourly run is already running.',
   not_open: 'Only open signals can be cancelled.',
   grok_busy: 'The hourly jobs are using the price feed right now. Try again in a few minutes.',
@@ -327,7 +329,10 @@ export const adminApi = {
     }),
   trackRecord: (months: number, source: 'all' | 'pipeline' | 'manual' | 'grok') =>
     call<TrackRecord>(`/admin/track-record?months=${months}${source === 'all' ? '' : `&source=${source}`}`),
-  resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' })
+  resetAuthenticator: (id: string) => call<object>(`/admin/admins/${id}/reset-authenticator`, { method: 'POST' }),
+  autotrade: () => call<AutotradeAdmin>('/admin/autotrade'),
+  setAutotradePaused: (pause: boolean, reason: string) => call<object>(`/admin/autotrade/${pause ? 'pause' : 'resume'}`, { body: { reason } }),
+  autotradeAccountOff: (id: string, reason: string) => call<object>(`/admin/autotrade/accounts/${id}/off`, { body: { reason } })
 };
 
 /** "admin.admin_invited" -> "Admin invited" for the activity list. */
@@ -335,3 +340,38 @@ export const actionLabel = (action: string) => {
   const a = action.replace(/^admin\./, '').replace(/_/g, ' ');
   return a.charAt(0).toUpperCase() + a.slice(1);
 };
+
+export interface AutotradeAdmin {
+  pause: { paused: boolean; reason?: string; at?: string; by?: string };
+  totals: { connected: number; on: number; online: number; real: number };
+  week: Partial<Record<'sent' | 'placed' | 'filled' | 'skipped' | 'failed' | 'closed' | 'cancelled', number>>;
+  accounts: Array<{
+    id: string;
+    label: string;
+    email: string;
+    name: string;
+    enabled: boolean;
+    online: boolean;
+    lastSeenAt: string | null;
+    broker: string | null;
+    server: string | null;
+    accountType: string | null;
+    currency: string | null;
+    balance: number | null;
+    eaVersion: string | null;
+    consentAt: string | null;
+    settings: { sizing: 'risk' | 'fixed'; riskPct: number; lots: number; maxOpenTrades: number; maxDailyLossPct: number };
+  }>;
+  executions: Array<{
+    id: string;
+    at: string;
+    account: string;
+    email: string;
+    pair: string | null;
+    direction: 'BUY' | 'SELL' | null;
+    status: string;
+    reason: string | null;
+    lots: number | null;
+    profit: number | null;
+  }>;
+}

@@ -64,6 +64,13 @@
       "when": 1796648351689,
       "tag": "0008_grok_shadow",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796729536604,
+      "tag": "0009_autotrade",
+      "breakpoints": true
     }
   ]
 }

@@ -71,13 +71,17 @@ export function messageFor(error: string, data: Record<string, unknown> = {}): s
     no_active_subscription: 'You have no active subscription to cancel.',
     cancel_unavailable: 'Please contact support to cancel your subscription.',
     auth_required: 'Please log in to continue.',
+    premium_required: 'Auto-trading is part of Premium.',
+    too_many_accounts: 'You can connect up to 3 accounts. Disconnect one first.',
+    consent_required: 'Please accept the risk notice to switch auto-trading on.',
+    not_found: 'That account was not found. Refresh the page.',
     network: "Can't reach Auralis AI. Check your connection and try again.",
     internal_error: `Something went wrong on our side. Please try again.${data.requestId ? ` (ref ${String(data.requestId)})` : ''}`
   };
   return messages[error] ?? 'Something went wrong. Please try again.';
 }
 
-async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<Result<T>> {
+export async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<Result<T>> {
   let res: Response;
   try {
     res = await fetch(BASE + path, {

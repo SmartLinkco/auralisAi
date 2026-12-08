@@ -669,7 +669,7 @@
     inset: auto 0 0 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     backdrop-filter: blur(14px);
@@ -988,4 +988,449 @@
   .signalsGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------------- Auto-trade ---------------- */
+
+.auto {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 920px;
+}
+
+.auto > .notice {
+  margin: 0;
+}
+
+.autoLoading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s-6) 0;
+  color: var(--ink-2);
+}
+
+.autoUpsell {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: start;
+  max-width: 640px;
+  padding: var(--s-6);
+}
+
+.autoUpsell h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+
+.autoUpsell p {
+  color: var(--ink-2);
+  max-width: 56ch;
+}
+
+.acctList {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--s-5) var(--s-5);
+  display: grid;
+  gap: var(--s-4);
+}
+
+.acct {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.acctHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+
+.acctHead > div:first-child {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.acctName {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+
+.conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  color: var(--ink-3);
+}
+
+.conn::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.conn[data-tone='ok'] {
+  color: var(--buy);
+}
+
+.conn[data-tone='ok']::before {
+  background: var(--buy);
+  box-shadow: 0 0 0 3px var(--buy-bg);
+}
+
+.conn[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.conn[data-tone='warn']::before {
+  background: var(--warn);
+}
+
+.acctType {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.acctType[data-real] {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.acctSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.acctFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.acctFacts dt {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.acctFacts dd {
+  margin: 2px 0 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.acctRules {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.acctWarn {
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.875rem;
+}
+
+.acctWarn a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.acctActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.autoForm {
+  display: grid;
+  gap: var(--s-5);
+  margin-top: var(--s-2);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.autoGroup {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.autoGroup legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.autoRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-3);
+  align-items: end;
+}
+
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  justify-self: start;
+}
+
+.seg label {
+  position: relative;
+  cursor: pointer;
+}
+
+.seg input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.seg span {
+  display: block;
+  padding: 8px 14px;
+  border-radius: calc(var(--r-md) - 4px);
+  font-size: 0.875rem;
+  font-weight: 560;
+  color: var(--ink-2);
+}
+
+.seg input:checked + span {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(16, 24, 64, 0.14);
+}
+
+.seg input:focus-visible + span {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.pairGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+
+.pairGrid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pairGrid label:has(input:checked) {
+  border-color: var(--ink-3);
+  background: var(--surface-2);
+}
+
+.pairGrid input,
+.check input {
+  accent-color: var(--ink);
+}
+
+.check {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.check input {
+  margin-top: 4px;
+}
+
+.check strong {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.check span span {
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.autoFormActions {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.guide summary {
+  cursor: pointer;
+  padding: var(--s-4) var(--s-5);
+  list-style-position: inside;
+}
+
+.guide summary h2 {
+  display: inline;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.steps {
+  margin: 0;
+  padding: 0 var(--s-5) var(--s-5) calc(var(--s-5) + 1.25em);
+  display: grid;
+  gap: var(--s-3);
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+
+.steps strong {
+  color: var(--ink);
+}
+
+.steps code,
+.keyBox code,
+.auto p code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+.dl {
+  display: inline-flex;
+  margin-top: var(--s-2);
+}
+
+.autoNone {
+  padding: 0 var(--s-5) var(--s-5);
+  color: var(--ink-2);
+}
+
+.sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+  white-space: normal;
+}
+
+.what {
+  white-space: normal;
+  min-width: 14rem;
+}
+
+.exec {
+  font-weight: 600;
+}
+
+.exec[data-status='filled'],
+.exec[data-status='placed'] {
+  color: var(--link);
+}
+
+.exec[data-status='failed'] {
+  color: var(--sell);
+}
+
+.exec[data-status='skipped'],
+.exec[data-status='cancelled'],
+.exec[data-status='sent'] {
+  color: var(--ink-3);
+}
+
+.auto td[data-sign='up'] {
+  color: var(--buy);
+}
+
+.auto td[data-sign='down'] {
+  color: var(--sell);
+}
+
+.autoRisk {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+  max-width: 80ch;
+}
+
+.keyBox {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-3) 0;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.keyBox code {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+  font-size: 0.875rem;
+}
+
+.consentList {
+  margin: 0 0 var(--s-4);
+  padding-left: 1.25em;
+  display: grid;
+  gap: var(--s-2);
+  color: var(--ink-2);
+}
+
+@media (max-width: 640px) {
+  .acctList {
+    padding: 0 var(--s-3) var(--s-3);
+  }
+
+  .acct {
+    padding: var(--s-4);
+  }
+
+  .acctFacts,
+  .pairGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .autoRow {
+    grid-template-columns: 1fr;
+  }
+
+  .keyBox {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.autoGroup > :global(.field) {
+  max-width: 320px;
 }

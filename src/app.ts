@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { log } from './lib/observe.js';
 import { accountRoutes } from './account/routes.js';
 import { adminAuth } from './admin/auth.js';
+import { adminAutotradeRoutes } from './admin/autotrade.js';
 import { adminGrokRoutes } from './admin/grok.js';
 import { manualRoutes } from './admin/manual.js';
 import { memberRoutes } from './admin/members.js';
@@ -11,6 +12,7 @@ import { adminRoutes } from './admin/routes.js';
 import { adminSignalRoutes } from './admin/signals.js';
 import { strategyRoutes } from './admin/strategy.js';
 import { authRoutes } from './auth/routes.js';
+import { autotradeRoutes } from './autotrade/routes.js';
 import { billingRoutes } from './billing/routes.js';
 import type { Deps } from './deps.js';
 import { unsubscribeRoutes } from './emails/unsubscribe.js';
@@ -74,6 +76,7 @@ export function createApp(deps: Deps) {
   app.route('/', auth.routes);
   app.route('/', billingRoutes(deps, auth.requireSession));
   app.route('/', accountRoutes(deps, auth.requireSession));
+  app.route('/', autotradeRoutes(deps, auth.requireSession));
   app.route('/', unsubscribeRoutes(deps));
   app.route('/', signalRoutes(deps));
   app.route('/', grokRoutes(deps));
@@ -85,6 +88,7 @@ export function createApp(deps: Deps) {
   app.route('/', manualRoutes(deps, admin));
   app.route('/', strategyRoutes(deps, admin));
   app.route('/', adminGrokRoutes(deps, admin));
+  app.route('/', adminAutotradeRoutes(deps, admin));
 
   app.notFound(c => c.json({ ok: false, error: 'not_found' }, 404));
   app.onError(async (err, c) => {

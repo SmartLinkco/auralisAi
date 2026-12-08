@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Calculator, Check, ChevronLeft, ChevronRight, History, LayoutGrid, LogOut, Settings, Lightbulb, X } from 'lucide-react';
+import { ArrowRight, Calculator, Check, ChevronLeft, ChevronRight, History, LayoutGrid, LogOut, Settings, Lightbulb, X, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
@@ -9,9 +9,10 @@ import { CopyLevels, ExnessButton, NextCheck, SizeCalc } from '@/components/inte
 import { api, startCheckout, type Billing, type Me, type PayMethod, type Signal } from '@/lib/api';
 import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, tipParts, validPhone } from '@/lib/format';
 import { logout, storeMe, useMe } from '@/lib/session';
+import { AutoTradeTab } from './autotrade';
 import s from './dashboard.module.css';
 
-type Tab = 'signals' | 'history' | 'settings';
+type Tab = 'signals' | 'history' | 'auto' | 'settings';
 type Toast = { id: number; text: string; kind: 'info' | 'error' };
 
 export default function DashboardPage() {
@@ -136,6 +137,7 @@ export default function DashboardPage() {
   const NAV: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
     { id: 'signals', label: 'Signals', icon: <LayoutGrid size={17} aria-hidden /> },
     { id: 'history', label: 'History', icon: <History size={17} aria-hidden /> },
+    { id: 'auto', label: 'Auto-trade', icon: <Zap size={17} aria-hidden /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={17} aria-hidden /> }
   ];
 
@@ -181,7 +183,7 @@ export default function DashboardPage() {
       <main id="main" className={s.main}>
         <header className={s.head}>
           <div>
-            <h1>{tab === 'signals' ? `Hello, ${first}` : tab === 'history' ? 'History' : 'Settings'}</h1>
+            <h1>{tab === 'signals' ? `Hello, ${first}` : tab === 'history' ? 'History' : tab === 'auto' ? 'Auto-trade' : 'Settings'}</h1>
             <p className="muted">
               {tab === 'signals'
                 ? premium
@@ -189,6 +191,8 @@ export default function DashboardPage() {
                   : 'Your free plan includes the first signal of each day (UTC).'
                 : tab === 'history'
                   ? 'Closed signals, with results recorded from real prices.'
+                  : tab === 'auto'
+                    ? 'Signals placed on your MetaTrader 5 account, with your size and limits.'
                   : 'Your account, notifications and plan.'}
             </p>
             {tab === 'signals' ? <NextCheck className={s.nextCheck} /> : null}
@@ -215,6 +219,7 @@ export default function DashboardPage() {
             usdJpy={usdJpy}
           />
         ) : null}
+        {tab === 'auto' ? <AutoTradeTab premium={premium} onUpgrade={() => setUpgradeOpen(true)} toast={toast} /> : null}
         {tab === 'history' ? <HistoryTab closed={closed} loading={signals === null && !signalsError} error={signalsError} premium={premium} /> : null}
         {tab === 'settings' ? (
           <SettingsTab
