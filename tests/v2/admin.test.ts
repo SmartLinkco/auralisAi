@@ -284,4 +284,28 @@ describe('team management', () => {
     expect(await find('kojo@')).toEqual(['kojo@example.com']);
     expect(await find('%%')).toEqual([]);
   });
+
+  it("lists every member without a search, newest first, filtered by plan, 50 a page", async () => {
+    await makeAdmin("boss@example.com", "owner");
+    const base = new Date("2026-01-01T00:00:00Z").getTime();
+    const made = await db
+      .insert(schema.users)
+      .values(Array.from({ length: 55 }, (_, i) => ({ email: `m${i}@example.com`, name: `M${i}`, createdAt: new Date(base + i * 1000) })))
+      .returning();
+    await db.insert(schema.subscriptions).values({ userId: made[3]!.id, plan: "premium", billing: "monthly", expiresAt: new Date(t.deps.now().getTime() + 864e5) });
+    await db.update(schema.users).set({ status: "suspended" }).where(eq(schema.users.id, made[4]!.id));
+    const { cookie } = await loginAdmin("boss@example.com");
+    const list = async (qs: string) =>
+      (await (await t.call(`/admin/members${qs}`, { cookie })).json()) as { total: number; members: Array<{ email: string }> };
+    const all = await list("");
+    expect(all.total).toBe(56); // 55 members and the admin
+    expect(all.members).toHaveLength(50);
+    expect(all.members[0]!.email).toBe("boss@example.com");
+    expect(all.members[1]!.email).toBe("m54@example.com");
+    expect((await list("?offset=50")).members).toHaveLength(6);
+    expect((await list("?plan=premium")).members.map(m => m.email)).toEqual(["m3@example.com"]);
+    expect((await list("?plan=suspended")).members.map(m => m.email)).toEqual(["m4@example.com"]);
+    expect((await list("?plan=free")).total).toBe(54);
+    expect((await list("?q=m5&plan=all")).members.map(m => m.email)).toEqual(["m54@example.com", "m53@example.com", "m52@example.com", "m51@example.com", "m50@example.com", "m5@example.com"]);
+  });
 });

@@ -123,35 +123,56 @@ export function adminRoutes(deps: Deps, g: Guards) {
     });
   });
 
+  /**
+   * GET /admin/members?q=&plan=all|premium|free|suspended&offset=0
+   * With no search: every member, newest first. 50 a page, with the total for the filter.
+   */
   app.get('/admin/members', g.requireAdmin, g.allow('support', 'finance', 'viewer'), async c => {
-    const q = (c.req.query('q') ?? '').trim();
-    if (q.length < 2) return c.json({ ok: true, members: [] });
+    const q = (c.req.query('q') ?? '').trim().slice(0, 100);
+    const plan = c.req.query('plan') ?? 'all';
+    const offset = Math.max(0, Math.min(100_000, Number.parseInt(c.req.query('offset') ?? '', 10) || 0));
+    const PAGE = 50;
+    const now = deps.now();
     const like = `%${q.replace(/[%_\\]/g, m => `\\${m}`)}%`;
     const digits = q.replace(/\D/g, '');
-    const now = deps.now();
-    const rows = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        phone: users.phone,
-        status: users.status,
-        createdAt: users.createdAt,
-        plan: subscriptions.plan,
-        expiresAt: subscriptions.expiresAt
-      })
-      .from(users)
-      .leftJoin(subscriptions, and(eq(subscriptions.userId, users.id), sql`${subscriptions.status} in ('active', 'cancelled')`))
-      .where(
-        and(
-          sql`${users.status} <> 'deleted'`,
-          or(ilike(users.email, like), ilike(users.name, like), digits.length >= 4 ? ilike(users.phone, `%${digits.slice(-9)}%`) : undefined)
-        )
-      )
-      .orderBy(desc(users.createdAt))
-      .limit(20);
+    const premiumNow = sql`(${subscriptions.plan} = 'premium' and ${subscriptions.expiresAt} > ${now})`;
+    const where = and(
+      sql`${users.status} <> 'deleted'`,
+      q ? or(ilike(users.email, like), ilike(users.name, like), digits.length >= 4 ? ilike(users.phone, `%${digits.slice(-9)}%`) : undefined) : undefined,
+      plan === 'premium'
+        ? and(premiumNow, eq(users.status, 'active'))
+        : plan === 'free'
+          ? and(sql`not coalesce(${premiumNow}, false)`, eq(users.status, 'active'))
+          : plan === 'suspended'
+            ? eq(users.status, 'suspended')
+            : undefined
+    );
+    const current = and(eq(subscriptions.userId, users.id), sql`${subscriptions.status} in ('active', 'cancelled')`);
+    const [rows, [count]] = await Promise.all([
+      db
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          phone: users.phone,
+          status: users.status,
+          createdAt: users.createdAt,
+          plan: subscriptions.plan,
+          expiresAt: subscriptions.expiresAt
+        })
+        .from(users)
+        .leftJoin(subscriptions, current)
+        .where(where)
+        .orderBy(desc(users.createdAt))
+        .limit(PAGE)
+        .offset(offset),
+      db.select({ n: sql<number>`count(*)::int` }).from(users).leftJoin(subscriptions, current).where(where)
+    ]);
     return c.json({
       ok: true,
+      total: count?.n ?? 0,
+      offset,
+      pageSize: PAGE,
       members: rows.map(r => ({ ...r, premium: r.plan === 'premium' && r.expiresAt !== null && r.expiresAt > now }))
     });
   });

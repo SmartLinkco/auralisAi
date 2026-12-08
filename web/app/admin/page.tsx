@@ -472,106 +472,162 @@ function MembersView({ act, role, toast }: { act: Act; role: Role; toast: (t: st
   return <MemberSearch act={act} onOpen={setOpen} />;
 }
 
-// search state survives opening a member and coming back
+// search, filter and scroll position survive opening a member and coming back
 let lastQuery = '';
+let lastPlan: MemberPlan = 'all';
+
+type MemberPlan = 'all' | 'premium' | 'free' | 'suspended';
+const PLAN_LABEL: Record<MemberPlan, string> = { all: 'All', premium: 'Premium', free: 'Free', suspended: 'Suspended' };
 
 function MemberSearch({ act, onOpen }: { act: Act; onOpen: (id: string) => void }) {
   const [q, setQ] = useState(lastQuery);
+  const [plan, setPlan] = useState<MemberPlan>(lastPlan);
   const [rows, setRows] = useState<MemberRow[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const req = useRef(0);
 
   useEffect(() => ref.current?.focus(), []);
 
+  // the whole list on arrival; typing narrows it (after a short pause)
   useEffect(() => {
-    const term = q.trim();
     lastQuery = q;
-    if (term.length < 2) return setRows(null);
-    const t = setTimeout(async () => {
-      setBusy(true);
-      const r = await act(() => adminApi.members(term));
-      setBusy(false);
-      if (r.ok) setRows(r.members);
-    }, 250);
+    lastPlan = plan;
+    const id = ++req.current;
+    const t = setTimeout(
+      async () => {
+        setBusy(true);
+        const r = await act(() => adminApi.members(q.trim(), plan, 0));
+        if (id !== req.current) return;
+        setBusy(false);
+        if (r.ok) {
+          setRows(r.members);
+          setTotal(r.total);
+        }
+      },
+      rows === null ? 0 : 250
+    );
     return () => clearTimeout(t);
-  }, [q, act]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, plan, act]);
 
+  const loadMore = async () => {
+    if (!rows) return;
+    setMore(true);
+    const r = await act(() => adminApi.members(q.trim(), plan, rows.length));
+    setMore(false);
+    if (r.ok) {
+      setRows([...rows, ...r.members.filter(m => !rows.some(x => x.id === m.id))]);
+      setTotal(r.total);
+    }
+  };
+
+  const term = q.trim();
   return (
     <>
       <div className={s.head}>
         <div>
           <h1>Members</h1>
-          <p>Find an account by email, name or phone number.</p>
+          <p>Everyone who has signed up, newest first. Search by email, name or phone number.</p>
         </div>
       </div>
-      <form className={s.search} role="search" onSubmit={e => e.preventDefault()}>
-        <label htmlFor="member-q" className="sr-only">
-          Search members
-        </label>
-        <input
-          ref={ref}
-          id="member-q"
-          className="input"
-          type="search"
-          placeholder="Email, name or phone"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          autoComplete="off"
-        />
-        {busy ? <Spinner /> : <Search size={18} aria-hidden style={{ alignSelf: 'center', color: 'var(--ink-3)' }} />}
-      </form>
+      <div className={s.memberTools}>
+        <form className={s.search} role="search" onSubmit={e => e.preventDefault()}>
+          <label htmlFor="member-q" className="sr-only">
+            Search members
+          </label>
+          <input
+            ref={ref}
+            id="member-q"
+            className="input"
+            type="search"
+            placeholder="Email, name or phone"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            autoComplete="off"
+          />
+          {busy ? <Spinner /> : <Search size={18} aria-hidden style={{ alignSelf: 'center', color: 'var(--ink-3)' }} />}
+        </form>
+        <div className={s.segmented} role="radiogroup" aria-label="Plan">
+          {(Object.keys(PLAN_LABEL) as MemberPlan[]).map(p => (
+            <button key={p} type="button" role="radio" aria-checked={plan === p} onClick={() => setPlan(p)}>
+              {PLAN_LABEL[p]}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {rows === null ? (
-        <p className={s.empty}>Type at least 2 characters.</p>
+        <p className={s.empty} role="status">
+          <Spinner /> Loading members…
+        </p>
       ) : rows.length === 0 ? (
-        <p className={s.empty}>No members match &ldquo;{q.trim()}&rdquo;.</p>
+        <p className={s.empty}>
+          {term ? <>No {plan === 'all' ? '' : `${PLAN_LABEL[plan].toLowerCase()} `}members match &ldquo;{term}&rdquo;.</> : `No ${plan === 'all' ? '' : `${PLAN_LABEL[plan].toLowerCase()} `}members yet.`}
+        </p>
       ) : (
-        <div className={s.tableWrap}>
-          <table className={s.table}>
-            <caption className="sr-only">Members matching {q.trim()}</caption>
-            <thead>
-              <tr>
-                <th scope="col">Member</th>
-                <th scope="col">Phone</th>
-                <th scope="col">Plan</th>
-                <th scope="col">Joined</th>
-                <th scope="col">
-                  <span className="sr-only">Open</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(m => (
-                <tr key={m.id} className={s.clickRow} onClick={() => onOpen(m.id)}>
-                  <td>
-                    <button type="button" className={s.rowLink} onClick={() => onOpen(m.id)}>
-                      {m.name || m.email}
-                    </button>
-                    <small>{m.email}</small>
-                  </td>
-                  <td className={s.mono}>{m.phone ?? '—'}</td>
-                  <td>
-                    {m.status === 'suspended' ? (
-                      <span className={s.bad}>Suspended</span>
-                    ) : m.premium ? (
-                      <>
-                        Premium<small>until {date(m.expiresAt)}</small>
-                      </>
-                    ) : (
-                      'Free'
-                    )}
-                  </td>
-                  <td>{date(m.createdAt)}</td>
-                  <td className={s.chev}>
-                    <ChevronRight size={18} aria-hidden />
-                  </td>
+        <>
+          <p className={s.memberCount} role="status">
+            {total === rows.length ? `${total} member${total === 1 ? '' : 's'}` : `Showing ${rows.length} of ${total} members`}
+            {term ? <> matching &ldquo;{term}&rdquo;</> : null}
+          </p>
+          <div className={s.tableWrap}>
+            <table className={`${s.table} ${s.stack}`}>
+              <caption className="sr-only">Members{term ? ` matching ${term}` : ''}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Member</th>
+                  <th scope="col">Phone</th>
+                  <th scope="col">Plan</th>
+                  <th scope="col">Joined</th>
+                  <th scope="col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map(m => (
+                  <tr key={m.id} className={s.clickRow} onClick={() => onOpen(m.id)}>
+                    <td>
+                      <button type="button" className={s.rowLink} onClick={() => onOpen(m.id)}>
+                        {m.name || m.email}
+                      </button>
+                      <small>{m.email}</small>
+                    </td>
+                    <td className={s.mono} data-label="Phone">
+                      {m.phone ?? '—'}
+                    </td>
+                    <td data-label="Plan">
+                      {m.status === 'suspended' ? (
+                        <span className={s.bad}>Suspended</span>
+                      ) : m.premium ? (
+                        <>
+                          Premium<small>until {date(m.expiresAt)}</small>
+                        </>
+                      ) : (
+                        'Free'
+                      )}
+                    </td>
+                    <td data-label="Joined">{date(m.createdAt)}</td>
+                    <td className={s.chev}>
+                      <ChevronRight size={18} aria-hidden />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rows.length < total ? (
+            <div className={s.moreRow}>
+              <button type="button" className="btn btn-secondary" onClick={() => void loadMore()} disabled={more}>
+                {more ? <Spinner /> : null} Show {Math.min(50, total - rows.length)} more
+              </button>
+            </div>
+          ) : null}
+        </>
       )}
-      {rows && rows.length === 20 ? <p className="muted">Showing the 20 newest matches. Search more precisely to narrow it.</p> : null}
     </>
   );
 }

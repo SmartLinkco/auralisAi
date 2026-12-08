@@ -1827,3 +1827,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Members list: search and plan filter on one line, count, show more */
+.memberTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.memberTools .search {
+  flex: 1 1 320px;
+}
+
+.memberCount {
+  margin-bottom: var(--s-3);
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.moreRow {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--s-4);
+}
+
+.stack td[data-label='Phone'] {
+  white-space: nowrap;
+}

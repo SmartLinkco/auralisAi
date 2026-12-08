@@ -291,7 +291,8 @@ export const adminApi = {
   stepUp: (code: string) => call<{ until: string }>('/admin/auth/step-up', { body: { code } }),
   logout: () => call<object>('/admin/auth/logout', { method: 'POST' }),
   overview: () => call<Overview>('/admin/overview'),
-  members: (q: string) => call<{ members: MemberRow[] }>(`/admin/members?q=${encodeURIComponent(q)}`),
+  members: (q: string, plan: 'all' | 'premium' | 'free' | 'suspended' = 'all', offset = 0) =>
+    call<{ members: MemberRow[]; total: number }>(`/admin/members?q=${encodeURIComponent(q)}&plan=${plan}&offset=${offset}`),
   admins: () => call<{ admins: AdminRow[] }>('/admin/admins'),
   invite: (email: string, role: Role) => call<{ id: string }>('/admin/admins', { body: { email, role } }),
   changeAdmin: (id: string, change: { role?: Role; status?: 'active' | 'disabled' }) =>
