@@ -204,8 +204,7 @@ export default function Guide() {
 
           <section className={s.broker}>
             <p>
-              <strong>No trading account yet?</strong> We recommend Exness, with a free demo account to practise on.{' '}
-              <span className="muted">We may earn a commission through this link.</span>
+              <strong>No trading account yet?</strong> We recommend Exness, with a free demo account to practise on.
             </p>
             <a className="btn btn-secondary" href="https://one.exnessonelink.com/a/vm3i9ej567" target="_blank" rel="noopener sponsored">
               Open an Exness account <ExternalLink size={15} aria-hidden />

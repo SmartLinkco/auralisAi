@@ -756,11 +756,6 @@
   font-size: 0.9375rem;
 }
 
-.brokerNote {
-  color: #a9b0cc;
-  font-size: 0.8125rem;
-}
-
 .brokerActions {
   display: flex;
   flex-wrap: wrap;
@@ -966,10 +961,6 @@
 .brokerText p {
   color: var(--ink-2);
   font-size: 0.875rem;
-}
-
-.brokerNote {
-  color: var(--ink-3);
 }
 
 .brokerActions :global(.btn-ghost) {

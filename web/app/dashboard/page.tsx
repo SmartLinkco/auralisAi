@@ -406,8 +406,7 @@ function BrokerCard() {
       <div className={s.brokerText}>
         <h2 id="broker-h">Open your trading account</h2>
         <p>
-          You place each signal at your own broker. We recommend Exness: free to open, with a demo account to practise on.{' '}
-          <span className={s.brokerNote}>We may earn a commission through this link.</span>
+          You place each signal at your own broker. We recommend Exness: free to open, with a demo account to practise on.
         </p>
       </div>
       <div className={s.brokerActions}>
