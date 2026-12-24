@@ -182,8 +182,8 @@ export function simulate(rule: Rule, data: Record<string, Series>, opts: { from:
     const future = s.all.slice(Math.max(i, 0), i + MAX_OPEN_HOURS + 2);
     const outcome = decideOutcome({ id: '', ...p, createdAt: now }, future, opts.to);
     const stopPips = calculatePips(p.pair, p.entry, p.stopLoss);
-    const filled = outcome && outcome.result !== 'not_filled';
-    const netPips = filled ? Math.round((outcome.pips - (SPREAD_PIPS[p.pair] ?? 2)) * 10) / 10 : null;
+    const filled = outcome && outcome.pips !== null;
+    const netPips = filled ? Math.round((outcome.pips! - (SPREAD_PIPS[p.pair] ?? 2)) * 10) / 10 : null;
     trades.push({
       ...p,
       createdAt: now,

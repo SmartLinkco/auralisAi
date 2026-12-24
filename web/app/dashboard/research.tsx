@@ -2,8 +2,8 @@
 
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { RESULT_LABEL, date, dateTime, price } from '@/lib/format';
-import { researchApi, type ResearchState, type ResearchTrade } from '@/lib/research';
+import { ORDER_LABEL, ORDER_STATE_LABEL, RESULT_LABEL, date, dateTime, price } from '@/lib/format';
+import { researchApi, type RejectedTrade, type ResearchState, type ResearchTrade } from '@/lib/research';
 import s from './dashboard.module.css';
 
 const signedR = (r: number) => `${r > 0 ? '+' : ''}${r.toFixed(2)} R`;
@@ -54,7 +54,7 @@ export function ResearchTab({ premium, onUpgrade }: { premium: boolean; onUpgrad
       </div>
     );
 
-  const { stats, trades } = d;
+  const { stats, trades, rejected, rejectedStats: rj } = d;
   const open = trades.filter(t => t.status === 'open');
   const closed = trades.filter(t => t.status === 'closed');
   return (
@@ -95,8 +95,30 @@ export function ResearchTab({ premium, onUpgrade }: { premium: boolean; onUpgrad
         </p>
       </section>
 
-      <TradeTable title="Being tracked" id="rt-open" rows={open} empty="Nothing is being tracked right now. New research trades appear here as they are found." />
-      <TradeTable title="Closed" id="rt-closed" rows={closed} empty="No research trade has closed yet." />
+      <TradeTable kind="open" title="Being tracked" id="rt-open" rows={open} empty="Nothing is being tracked right now. New research trades appear here as they are found." />
+      <TradeTable kind="closed" title="Closed" id="rt-closed" rows={closed} empty="No research trade has closed yet." />
+      <TradeTable
+        kind="rejected"
+        title="Stopped by the checks"
+        id="rt-rejected"
+        rows={rejected}
+        empty="No research trade has been stopped by the checks."
+        summary={
+          rj.total ? (
+            <>
+              Trades our checks turned down, still followed against real prices to show what would have happened.{' '}
+              {rj.closed ? (
+                <>
+                  Of the <span className="num">{rj.closed}</span> decided: <span className="num">{rj.takeProfit}</span> take profit,{' '}
+                  <span className="num">{rj.stopLoss}</span> stop loss, net <span className={`num ${tone(rj.netR)}`}>{signedR(rj.netR)}</span>.
+                </>
+              ) : (
+                'None decided yet.'
+              )}
+            </>
+          ) : null
+        }
+      />
 
       <div className={s.researchFoot}>
         <button type="button" className="btn btn-ghost" onClick={() => void load()}>
@@ -107,17 +129,34 @@ export function ResearchTab({ premium, onUpgrade }: { premium: boolean; onUpgrad
   );
 }
 
-function TradeTable({ title, id, rows, empty }: { title: string; id: string; rows: ResearchTrade[]; empty: string }) {
-  const isOpen = rows.every(r => r.status === 'open');
+type Kind = 'open' | 'closed' | 'rejected';
+
+function TradeTable({
+  kind,
+  title,
+  id,
+  rows,
+  empty,
+  summary
+}: {
+  kind: Kind;
+  title: string;
+  id: string;
+  rows: Array<ResearchTrade | RejectedTrade>;
+  empty: string;
+  summary?: React.ReactNode;
+}) {
+  const showR = kind !== 'open';
   return (
     <section className={`${s.panel} ${s.tableWrap}`} aria-labelledby={id}>
       <div className={s.panelHead}>
         <h2 id={id}>{title}</h2>
         <span className="muted num">{rows.length}</span>
       </div>
+      {summary ? <p className={s.researchHint}>{summary}</p> : null}
       {rows.length ? (
         <table className={`${s.table} ${s.stackTable}`}>
-          <caption className="sr-only">{title} research trades</caption>
+          <caption className="sr-only">{title}</caption>
           <thead>
             <tr>
               <th scope="col">Found</th>
@@ -125,8 +164,8 @@ function TradeTable({ title, id, rows, empty }: { title: string; id: string; row
               <th scope="col" className={s.r}>Entry</th>
               <th scope="col" className={s.r}>Stop loss</th>
               <th scope="col" className={s.r}>Take profit</th>
-              <th scope="col">{isOpen ? 'Status' : 'Result'}</th>
-              {isOpen ? null : <th scope="col" className={s.r}>R</th>}
+              <th scope="col">{kind === 'open' ? 'Status' : kind === 'rejected' ? 'What would have happened' : 'Result'}</th>
+              {showR ? <th scope="col" className={s.r}>R</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -135,19 +174,17 @@ function TradeTable({ title, id, rows, empty }: { title: string; id: string; row
                 <td className={`muted ${s.stFound}`}>{dateTime(t.timestamp)}</td>
                 <td className={s.stTrade}>
                   <span className={`dir dir-${t.direction}`}>{t.direction}</span> <strong>{t.pair}</strong>
+                  {t.orderType ? <span className={s.tradeType}> · {ORDER_LABEL[t.orderType]}</span> : null}
+                  {'why' in t ? <span className={s.tradeWhy}>{t.why}</span> : null}
                   {t.note ? <span className={s.tradeNote}>{t.note}</span> : null}
                 </td>
                 <td data-label="Entry" className={`num ${s.r}`}>{price(t.pair, t.entry)}</td>
                 <td data-label="Stop loss" className={`num ${s.r} ${s.sl}`}>{price(t.pair, t.stopLoss)}</td>
                 <td data-label="Take profit" className={`num ${s.r} ${s.tp}`}>{price(t.pair, t.takeProfit)}</td>
                 <td className={s.stStatus}>
-                  {t.status === 'open' ? (
-                    <span className={s.researchTag}>Tracking, not a signal</span>
-                  ) : (
-                    <span className={`${s.result} ${s[`res_${t.result}`] ?? ''}`}>{RESULT_LABEL[t.result ?? ''] ?? t.result}</span>
-                  )}
+                  <Status t={t} kind={kind} />
                 </td>
-                {isOpen ? null : <td data-label="R" className={`num ${s.r} ${s.stR} ${tone(t.r)}`}>{t.r === null ? '—' : signedR(t.r)}</td>}
+                {showR ? <td data-label="R" className={`num ${s.r} ${s.stR} ${tone(t.r)}`}>{t.r === null ? '—' : signedR(t.r)}</td> : null}
               </tr>
             ))}
           </tbody>
@@ -156,5 +193,16 @@ function TradeTable({ title, id, rows, empty }: { title: string; id: string; row
         <p className={`muted ${s.noRows}`}>{empty}</p>
       )}
     </section>
+  );
+}
+
+function Status({ t, kind }: { t: ResearchTrade; kind: Kind }) {
+  if (t.result) return <span className={`${s.result} ${s[`res_${t.result}`] ?? ''}`}>{RESULT_LABEL[t.result] ?? t.result}</span>;
+  if (kind === 'rejected')
+    return <span className="muted">{'scoreable' in t && t.scoreable ? 'Being followed' : 'Can’t be scored: its levels don’t make a trade'}</span>;
+  return (
+    <span className={s.researchTag} title={t.order?.text}>
+      {t.order ? ORDER_STATE_LABEL[t.order.state] : 'Tracking'}, not a signal
+    </span>
   );
 }

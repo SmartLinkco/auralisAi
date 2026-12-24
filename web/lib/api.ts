@@ -43,6 +43,19 @@ export interface Signal {
   status: string;
   result: 'tp_hit' | 'sl_hit' | 'expired' | 'cancelled' | 'not_filled' | null;
   pips: number | null;
+  /** how to place it (null on signals sent before order types) */
+  orderType: OrderType | null;
+  validUntil: string | null;
+  /** when the hourly price check last looked */
+  checkedAt: string | null;
+  /** still valid to place? null once closed */
+  order: OrderStatus | null;
+}
+
+export type OrderType = 'market' | 'buy_limit' | 'sell_limit' | 'buy_stop' | 'sell_stop';
+export interface OrderStatus {
+  state: 'valid' | 'waiting' | 'filled' | 'invalid';
+  text: string;
 }
 
 export type Ok<T> = { ok: true } & T;

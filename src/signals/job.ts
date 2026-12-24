@@ -24,6 +24,7 @@ import { isForexClosed } from './marketData.js';
 import { getStrategy } from './strategy.js';
 import { analysePair, confirmSetup, qualifyingDirection, scoreSetup, type PairAnalysis } from './smc.js';
 import { getGenerator } from './generator.js';
+import { orderPlan } from './orders.js';
 import { TIPS } from './tips.js';
 
 export const MAX_DATA_AGE_HOURS = 3;
@@ -207,6 +208,7 @@ export async function runSignalJob(
           insight: String(proposal.insight ?? '').slice(0, 2000),
           generator: 'smc',
           status: 'live',
+          ...orderPlan(levels, best.price, now),
           createdAt: now,
           analysis: {
             model: ai!.model,

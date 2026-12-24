@@ -43,7 +43,9 @@ async function seed() {
     // lost: BUY 1.1 -> 1.099, stop 1.099 => -1 R
     { ...base, pair: 'EUR/USD', direction: 'BUY', entry: '1.1000', stopLoss: '1.0990', takeProfit: '1.1030', confidence: 70, reason: 'Pullback held.', status: 'closed', result: 'sl_hit', exitPrice: '1.0990', pips: '-10.0', closedAt: at(2), createdAt: at(20) },
     { ...base, pair: 'GBP/USD', direction: 'BUY', entry: '1.2700', stopLoss: '1.2650', takeProfit: '1.2800', confidence: 61, reason: 'Open idea.', status: 'open', createdAt: at(3) },
-    { ...base, pair: 'AUD/USD', direction: 'BUY', entry: '0.7000', stopLoss: '0.6900', takeProfit: '0.7200', confidence: 50, reason: 'Too far.', status: 'rejected', rejectReason: 'Entry too far', createdAt: at(4) }
+    { ...base, pair: 'AUD/USD', direction: 'BUY', entry: '0.7000', stopLoss: '0.6900', takeProfit: '0.7200', confidence: 50, reason: 'Too far.', status: 'rejected', rejectReason: 'Entry 0.7 is 0.80% from the price 0.6944; the limit is 0.3%.', createdAt: at(4) },
+    // a rejected one already scored: what would have happened
+    { ...base, pair: 'USD/CAD', direction: 'SELL', entry: '1.3600', stopLoss: '1.3620', takeProfit: '1.3560', confidence: 58, reason: 'Grok sees oil up.', status: 'rejected', rejectReason: 'A shadow trade on USD/CAD is still open.', result: 'tp_hit', exitPrice: '1.3560', pips: '40.0', closedAt: at(2), createdAt: at(10) }
   ] as never);
 }
 
@@ -64,6 +66,38 @@ describe('research trades for members', () => {
     expect(r.trades[0]).not.toHaveProperty('source');
   });
 
+  it('shows rejected ones apart, with the reason in plain words and what would have happened', async () => {
+    await seed();
+    const cookie = await login('ama@example.com', true);
+    const r = (await (await t.call('/research', { cookie })).json()) as {
+      rejectedStats: Record<string, number | null>;
+      rejected: Array<Record<string, unknown>>;
+    };
+    expect(r.rejectedStats).toMatchObject({ total: 2, closed: 1, takeProfit: 1, winRate: 100, netR: 2 });
+    expect(r.rejected.map(x => x.pair)).toEqual(['AUD/USD', 'USD/CAD']);
+    expect(r.rejected[0]).toMatchObject({ why: 'Its entry was too far from the price (0.80% away; the limit is 0.3%).', result: null });
+    expect(r.rejected[1]).toMatchObject({ why: 'Another research trade on USD/CAD was already running.', result: 'tp_hit', r: 2 });
+    expect(JSON.stringify(r).toLowerCase()).not.toContain('grok');
+    expect(JSON.stringify(r)).not.toContain('shadow');
+  });
+
+  it('the hourly tracker scores rejected trades too, and gives older ones an order type from the next price', async () => {
+    const [rep] = await db.insert(schema.grokReports).values({ analysis: [], proposed: 1, accepted: 0 }).returning();
+    const sent = new Date('2026-12-07T08:00:00Z');
+    t.deps.now = () => new Date('2026-12-07T12:00:00Z');
+    const [row] = await db
+      .insert(schema.shadowSignals)
+      .values({ reportId: rep!.id, source: 'grok_bot', pair: 'EUR/USD', direction: 'BUY', entry: '1.1000', stopLoss: '1.0990', takeProfit: '1.1030', reason: 'x', status: 'rejected', rejectReason: 'A shadow trade on EUR/USD is still open.', createdAt: sent } as never)
+      .returning();
+    const c = (h: number, high: number, low: number, open: number) => ({ time: new Date(sent.getTime() + h * HOUR), open, high, low, close: (high + low) / 2 });
+    // opens at 1.1005 (above the entry: a buy limit), dips to fill, then reaches the take profit
+    t.deps.marketData = { hourly: async () => ({ 'EUR/USD': [c(0, 1.1008, 1.1002, 1.1005), c(1, 1.1004, 1.0996, 1.1003), c(2, 1.1032, 1.1001, 1.1002)] }) };
+    const { runOutcomeTracker } = await import('../../src/signals/outcomes.js');
+    expect(await runOutcomeTracker(t.deps)).toMatchObject({ outcome: 'done', shadow: { closed: 1 } });
+    const [after] = await db.select().from(schema.shadowSignals).where(eq(schema.shadowSignals.id, row!.id));
+    expect(after).toMatchObject({ status: 'rejected', orderType: 'buy_limit', result: 'tp_hit', pips: '30.0' });
+  });
+
   it('Free members get no trades, just the Premium flag; logged-out callers are refused', async () => {
     await seed();
     const cookie = await login('kofi@example.com', false);
@@ -76,5 +110,20 @@ describe('research trades for members', () => {
     const r = (await (await t.call('/research', { cookie })).json()) as { stats: Record<string, unknown>; trades: unknown[] };
     expect(r.trades).toEqual([]);
     expect(r.stats).toMatchObject({ open: 0, closed: 0, winRate: null, netR: 0, since: null });
+  });
+});
+
+describe('order status on member signals', () => {
+  it('a new signal says how to place it and whether it is still valid', async () => {
+    const cookie = await login('ama@example.com', true);
+    const now = t.deps.now();
+    await db.insert(schema.signals).values([
+      { type: 'signal', pair: 'EUR/USD', direction: 'BUY', entry: '1.1000', stopLoss: '1.0990', takeProfit: '1.1030', generator: 'smc', status: 'live', orderType: 'buy_limit', refPrice: '1.1006', validUntil: new Date(now.getTime() + 20 * HOUR), createdAt: new Date(now.getTime() - HOUR) },
+      // sent before order types: no status
+      { type: 'signal', pair: 'GBP/USD', direction: 'SELL', entry: '1.2700', stopLoss: '1.2720', takeProfit: '1.2650', generator: 'smc', status: 'live', createdAt: new Date(now.getTime() - 2 * HOUR) }
+    ] as never);
+    const r = (await (await t.call('/signals', { cookie })).json()) as { signals: Array<Record<string, unknown>> };
+    expect(r.signals[0]).toMatchObject({ pair: 'EUR/USD', orderType: 'buy_limit', order: { state: 'waiting' } });
+    expect(r.signals[1]).toMatchObject({ pair: 'GBP/USD', orderType: null, order: null });
   });
 });

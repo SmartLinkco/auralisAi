@@ -13,7 +13,7 @@
  * 40+ closed shadow trades over 8+ weeks, average above +0.15 R after costs, better than the
  * current engine, and the owner's approval).
  */
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { auditLog, grokReports, shadowSignals, signals } from '../db/schema.js';
 import { deliverSignal } from '../emails/deliverSignal.js';
@@ -23,6 +23,7 @@ import type { Deps } from '../deps.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { RejectedSignal, validateTradeLevels } from '../signals/levels.js';
 import { isForexClosed, PAIRS } from '../signals/marketData.js';
+import { orderPlan } from '../signals/orders.js';
 import { analysePair, qualifyingDirection, scoreSetup } from '../signals/smc.js';
 import { getStrategy } from '../signals/strategy.js';
 
@@ -271,6 +272,7 @@ export async function submitReport(deps: Deps, report: GrokReport): Promise<Subm
           confidence: d.s.confidence ?? null,
           reason: d.s.reason,
           check: d.ok ? d.check : null,
+          ...orderPlan(d.s, prices.get(d.s.pair), now),
           status: d.ok ? 'open' : 'rejected',
           rejectReason: d.ok ? null : d.reason,
           createdAt: now
@@ -329,6 +331,7 @@ async function publishLive(
       insight: best.s.reason.slice(0, 2000),
       generator: 'grok_bot',
       status: 'live',
+      ...orderPlan(best.s, Number(best.check.livePrice), now),
       createdAt: now,
       analysis: { grok: true, reportId: out.reportId, shadowId, ...best.check }
     })
@@ -390,15 +393,35 @@ export async function triggerGrokBot(deps: Deps): Promise<TriggerResult> {
 }
 
 /** Open shadow trades, for the outcome tracker. */
+/**
+ * Research trades still to score: open ones, and rejected ones whose levels make a trade (to show
+ * what would have happened). Rejected ones from before the hourly candles reach are left out.
+ */
 export async function openShadowSignals(deps: Deps) {
-  const rows = await deps.db.select().from(shadowSignals).where(and(eq(shadowSignals.status, 'open')));
-  return rows.map(r => ({
-    id: r.id,
-    pair: r.pair,
-    direction: r.direction as 'BUY' | 'SELL',
-    entry: Number(r.entry),
-    stopLoss: Number(r.stopLoss),
-    takeProfit: Number(r.takeProfit),
-    createdAt: r.createdAt
-  }));
+  const since = new Date(deps.now().getTime() - 80 * 864e5);
+  const rows = await deps.db
+    .select()
+    .from(shadowSignals)
+    .where(and(inArray(shadowSignals.status, ['open', 'rejected']), isNull(shadowSignals.result), gte(shadowSignals.createdAt, since)));
+  return rows
+    .map(r => ({
+      id: r.id,
+      pair: r.pair,
+      direction: r.direction as 'BUY' | 'SELL',
+      entry: Number(r.entry),
+      stopLoss: Number(r.stopLoss),
+      takeProfit: Number(r.takeProfit),
+      createdAt: r.createdAt,
+      validUntil: r.validUntil,
+      status: r.status,
+      hasOrder: r.orderType !== null
+    }))
+    .filter(r => {
+      try {
+        validateTradeLevels(r, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    });
 }

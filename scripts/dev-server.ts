@@ -70,9 +70,11 @@ await db.insert(schema.signals).values([
   {
     type: 'signal', pair: 'EUR/JPY', direction: 'SELL', entry: '174.076', stopLoss: '174.16', takeProfit: '173.467',
     confidence: 92, insight: 'Price rejected a bearish H4 order block in premium.', generator: 'dev', status: 'live',
-    analysis: { riskReward: 7.2 }, createdAt: new Date(Date.now() - 3600e3)
+    analysis: { riskReward: 7.2 }, createdAt: new Date(Date.now() - 3600e3),
+    orderType: 'sell_limit', refPrice: '174.02', validUntil: new Date(Date.now() + 23 * 3600e3),
+    lastPrice: '174.03', checkedAt: new Date(Date.now() - 25 * 60e3)
   }
-]);
+] as never);
 
 // A few closed signals on earlier days, so History and its filters have something to show.
 const DAY = 24 * 3600e3;
@@ -176,7 +178,8 @@ app = createApp(deps);
     .returning({ id: schema.grokReports.id });
   const base = { reportId: rep!.id, source: 'grok_bot' };
   await db.insert(schema.shadowSignals).values([
-    { ...base, pair: 'EUR/USD', direction: 'BUY', entry: '1.1003', stopLoss: '1.0973', takeProfit: '1.1063', confidence: 74, reason: 'Hawkish ECB and a held pullback into the H4 order block.', status: 'open', createdAt: new Date(Date.now() - 3 * 3600e3) },
+    { ...base, pair: 'EUR/USD', direction: 'BUY', entry: '1.1003', stopLoss: '1.0973', takeProfit: '1.1063', confidence: 74, reason: 'Hawkish ECB and a held pullback into the H4 order block.', status: 'open', orderType: 'buy_limit', refPrice: '1.1010', validUntil: new Date(Date.now() + 21 * 3600e3), checkedAt: new Date(Date.now() - 25 * 60e3), createdAt: new Date(Date.now() - 3 * 3600e3) },
+    { ...base, pair: 'USD/CAD', direction: 'SELL', entry: '1.3600', stopLoss: '1.3620', takeProfit: '1.3560', confidence: 58, reason: 'Oil higher lifts the loonie.', status: 'rejected', rejectReason: 'A shadow trade on USD/CAD is still open.', orderType: 'market', result: 'tp_hit', exitPrice: '1.3560', pips: '40.0', closedAt: new Date(Date.now() - 5 * 3600e3), createdAt: new Date(Date.now() - 20 * 3600e3) },
     { ...base, pair: 'USD/JPY', direction: 'SELL', entry: '150.05', stopLoss: '150.55', takeProfit: '149.05', confidence: 66, reason: 'BoJ talk and easing yields.', status: 'closed', result: 'tp_hit', exitPrice: '149.05', pips: '100.0', closedAt: new Date(Date.now() - 3600e3), createdAt: new Date(Date.now() - 30 * 3600e3) },
     { ...base, pair: 'GBP/USD', direction: 'BUY', entry: '1.3000', stopLoss: '1.2900', takeProfit: '1.3200', confidence: 55, reason: 'Breakout attempt.', status: 'rejected', rejectReason: 'Entry 1.3 is 2.36% from the price 1.27; the limit is 0.3%.', createdAt: new Date(Date.now() - 3 * 3600e3) }
   ] as never);

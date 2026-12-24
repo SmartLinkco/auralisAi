@@ -36,6 +36,7 @@ import type { Db, Deps } from '../deps.js';
 import { randomToken, sha256Hex } from '../lib/crypto.js';
 import { getSetting } from '../lib/settings.js';
 import { FILL_WINDOW_HOURS } from '../signals/outcomes.js';
+import { orderStateOf } from '../signals/orders.js';
 import { DEFAULT_SETTINGS, EA_VERSION, FAST_SECONDS, MAX_ACCOUNTS, MAX_SIGNAL_AGE_MIN, OFFLINE_AFTER_MIN, POLL_SECONDS, readSettings, settingsSchema } from './settings.js';
 
 export interface AutotradePause {
@@ -397,11 +398,14 @@ export function autotradeRoutes(deps: Deps, requireSession: MiddlewareHandler<Au
         .orderBy(signals.createdAt)
         .limit(10);
       for (const { s } of fresh) {
+        const order = s.orderType && s.validUntil ? orderStateOf(s, now) : null;
         const skip = !settings.pairs.includes(s.pair as never)
           ? `${s.pair} is not in your pairs`
           : s.confidence !== null && s.confidence < settings.minConfidence
             ? `Confidence ${s.confidence} is below your minimum of ${settings.minConfidence}`
-            : null;
+            : order && (order.state === 'invalid' || order.state === 'filled')
+              ? `Signal no longer valid to place: ${order.text}`
+              : null;
         const [claimed] = await db
           .insert(tradeExecutions)
           .values({ accountId: a.id, signalId: s.id, status: skip ? 'skipped' : 'sent', reason: skip, createdAt: now, updatedAt: now })
@@ -418,7 +422,8 @@ export function autotradeRoutes(deps: Deps, requireSession: MiddlewareHandler<Au
           takeProfit: Number(s.takeProfit),
           confidence: s.confidence,
           createdAt: s.createdAt,
-          expiresAt: new Date(s.createdAt.getTime() + FILL_WINDOW_HOURS * 3600_000)
+          // a pending order lasts only as long as the signal is valid
+          expiresAt: s.validUntil ?? new Date(s.createdAt.getTime() + FILL_WINDOW_HOURS * 3600_000)
         });
       }
     }

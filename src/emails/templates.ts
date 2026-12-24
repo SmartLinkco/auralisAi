@@ -5,6 +5,7 @@
  * Email HTML is table-based with inline styles: that is what Gmail, Outlook and phone clients render.
  */
 import type { Mail } from '../services/mailer.js';
+import { ORDER_LABEL, validText, type OrderType } from '../signals/orders.js';
 
 export const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
@@ -180,6 +181,20 @@ export interface SignalEmailData {
   confidence: number | null;
   title: string | null;
   insight: string;
+  /** how to place it and until when (signals sent before order types have neither) */
+  orderType?: OrderType | null;
+  validUntil?: Date | null;
+}
+
+/** "Buy limit at 1.10030, valid until 14:00 UTC on Thu 24 Dec": how and until when to place it. */
+function orderLine(s: SignalEmailData) {
+  if (!s.orderType || !s.validUntil) return null;
+  const how =
+    s.orderType === 'market'
+      ? `Place at market now, close to ${px(s.pair, s.entry)}`
+      : `Place a ${ORDER_LABEL[s.orderType].toLowerCase()} at ${px(s.pair, s.entry)}`;
+  const cancel = 'If price reaches the take profit or stop loss before the entry, skip it.';
+  return `${how}, valid until ${validText(s.validUntil)}. ${cancel}`;
 }
 
 /** Prices as the site shows them: 3 decimals for yen pairs, 5 otherwise. */
@@ -258,12 +273,14 @@ export function signalEmail(to: string, s: SignalEmailData, links: { dashboard: 
     ['Take profit', s.takeProfit],
     ['Confidence', s.confidence === null ? '' : `${s.confidence}%`]
   ];
+  const order = orderLine(s);
   return {
     to,
     subject: `${s.direction} ${s.pair}: new Auralis signal`,
     text:
       `${s.direction} ${s.pair}\n\n` +
       rows.map(([k, v]) => `${k}: ${v}`).join('\n') +
+      (order ? `\n\n${order}` : '') +
       `\n\n${s.insight}\n\nDashboard: ${links.dashboard}${footerText}`,
     html: layout({
       preheader: `${s.direction} ${s.pair} at ${s.entry}, stop loss ${s.stopLoss}, take profit ${s.takeProfit}`,
@@ -271,6 +288,7 @@ export function signalEmail(to: string, s: SignalEmailData, links: { dashboard: 
         `<div style="margin:0 0 14px">${badge}<span style="font:650 26px/1.2 ${SANS};letter-spacing:-0.5px;color:${C.ink};vertical-align:middle;margin-left:10px">${esc(s.pair)}</span></div>` +
         p('A new signal just passed every check.', C.ink3) +
         levels(s) +
+        (order ? p(esc(order), C.ink) : '') +
         (s.insight
           ? `<div style="margin:0 0 6px;font:600 14px/1.4 ${SANS};color:${C.ink}">Why this setup</div>` + p(esc(s.insight).replace(/\n/g, '<br>'))
           : '') +

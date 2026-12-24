@@ -14,6 +14,12 @@
  *    that reaches both counts as a stop-loss hit, as hourly candles can't tell which came first
  *  - still open after MAX_OPEN_HOURS: expired, at the close of the last candle before then
  * Pips are signed: positive is a gain for someone who took the trade.
+ *
+ * Trades with an order type (src/signals/orders.ts; signals sent before it keep the rules above):
+ *  - the entry must be reached by the trade's valid-until time (1 hour for a market order, 24 hours
+ *    of open market for a limit or stop), else not_filled
+ *  - a candle that reaches the take profit or the stop loss without reaching the entry first:
+ *    cancelled, with no pips (the trade was never valid to take after that)
  */
 import { and, eq, isNull } from 'drizzle-orm';
 import { auditLog, shadowSignals, signalOutcomes, signals } from '../db/schema.js';
@@ -21,6 +27,7 @@ import type { Deps } from '../deps.js';
 import { openShadowSignals } from '../integrations/grok.js';
 import { calculatePips } from './levels.js';
 import { isForexClosed } from './marketData.js';
+import { orderTypeFor, validUntilFor } from './orders.js';
 import type { Candle } from './smc.js';
 
 export const MAX_OPEN_HOURS = 120; // 5 days
@@ -40,14 +47,31 @@ export interface OpenSignal {
   stopLoss: number;
   takeProfit: number;
   createdAt: Date;
+  /** set on trades with an order type: the entry must be reached before this */
+  validUntil?: Date | null;
 }
 
 export type Outcome =
   | { result: 'tp_hit' | 'sl_hit' | 'expired'; exitPrice: number; pips: number; closedAt: Date; filledAt: Date }
-  | { result: 'not_filled'; exitPrice: null; pips: null; closedAt: Date; filledAt: null };
+  | { result: 'not_filled' | 'cancelled'; exitPrice: null; pips: null; closedAt: Date; filledAt: null };
+
+/** Where a trade stands after the latest complete candle: its outcome once decided. */
+export interface Progress {
+  outcome: Outcome | null;
+  filledAt: Date | null;
+  /** close of the latest complete candle since it was sent */
+  lastPrice: number | null;
+}
 
 /** Decides one signal from candles (any order). Null while it is still open. */
 export function decideOutcome(s: OpenSignal, candles: Candle[], now: Date): Outcome | null {
+  return trackOutcome(s, candles, now).outcome;
+}
+
+export function trackOutcome(s: OpenSignal, candles: Candle[], now: Date): Progress {
+  let lastPrice: number | null = null;
+  const done = (outcome: Outcome | null, filledAt: Date | null): Progress => ({ outcome, filledAt, lastPrice });
+  const validUntil = s.validUntil ?? null;
   const deadline = new Date(s.createdAt.getTime() + MAX_OPEN_HOURS * HOUR);
   const after = candles
     // weekend quotes aren't tradable at the broker
@@ -61,31 +85,36 @@ export function decideOutcome(s: OpenSignal, candles: Candle[], now: Date): Outc
   let filledAt: Date | null = null;
   let waited = 0;
   for (const c of after) {
+    // Valid-until passed without a fill: every candle inside the window has been checked.
+    if (!filledAt && validUntil && c.time >= validUntil) return done({ result: 'not_filled', exitPrice: null, pips: null, closedAt: validUntil, filledAt: null }, null);
     // An hourly candle closes an hour after it opens; it can only decide once complete.
     const closedAt = new Date(c.time.getTime() + HOUR);
     if (closedAt > now) break;
+    lastPrice = c.close;
     const slHit = s.direction === 'BUY' ? c.low <= s.stopLoss : c.high >= s.stopLoss;
     const tpHit = s.direction === 'BUY' ? c.high >= s.takeProfit : c.low <= s.takeProfit;
     if (!filledAt) {
       if (c.low > s.entry || c.high < s.entry) {
         // entry not reached in this candle
-        if (++waited >= FILL_WINDOW_HOURS) return { result: 'not_filled', exitPrice: null, pips: null, closedAt, filledAt: null };
+        if (validUntil) {
+          if (tpHit || slHit) return done({ result: 'cancelled', exitPrice: null, pips: null, closedAt, filledAt: null }, null);
+        } else if (++waited >= FILL_WINDOW_HOURS) return done({ result: 'not_filled', exitPrice: null, pips: null, closedAt, filledAt: null }, null);
         continue;
       }
       filledAt = c.time;
-      if (slHit) return { result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt, filledAt };
+      if (slHit) return done({ result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt, filledAt }, filledAt);
       continue; // a take profit in the fill candle may have come before the fill
     }
-    if (slHit) return { result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt, filledAt };
-    if (tpHit) return { result: 'tp_hit', exitPrice: s.takeProfit, pips: signed(s.takeProfit), closedAt, filledAt };
+    if (slHit) return done({ result: 'sl_hit', exitPrice: s.stopLoss, pips: signed(s.stopLoss), closedAt, filledAt }, filledAt);
+    if (tpHit) return done({ result: 'tp_hit', exitPrice: s.takeProfit, pips: signed(s.takeProfit), closedAt, filledAt }, filledAt);
   }
-  if (!filledAt) return null; // still waiting for the entry (a 5-day gap in data leaves it open)
+  if (!filledAt) return done(null, null); // still waiting for the entry (a 5-day gap in data leaves it open)
   if (now >= deadline) {
     const last = after.filter(c => c.time.getTime() + HOUR <= deadline.getTime()).at(-1);
     const exit = last?.close ?? s.entry;
-    return { result: 'expired', exitPrice: exit, pips: signed(exit), closedAt: deadline, filledAt };
+    return done({ result: 'expired', exitPrice: exit, pips: signed(exit), closedAt: deadline, filledAt }, filledAt);
   }
-  return null;
+  return done(null, filledAt);
 }
 
 export type TrackerResult =
@@ -119,7 +148,8 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
         entry: Number(s.entry),
         stopLoss: Number(s.stopLoss),
         takeProfit: Number(s.takeProfit),
-        createdAt: s.createdAt
+        createdAt: s.createdAt,
+        validUntil: s.validUntil
       }))
       .filter(s => s.pair && [s.entry, s.stopLoss, s.takeProfit].every(Number.isFinite));
     const shadow = await openShadowSignals(deps);
@@ -143,8 +173,16 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
     for (const s of open) {
       const c = candles[s.pair];
       if (!c?.length) continue; // try again next run
-      const o = decideOutcome(s, c, now);
-      if (!o) continue;
+      const p = trackOutcome(s, c, now);
+      const o = p.outcome;
+      if (!o) {
+        // still open: what the members' "valid to place" status reads
+        await db
+          .update(signals)
+          .set({ filledAt: p.filledAt, lastPrice: p.lastPrice === null ? null : String(p.lastPrice), checkedAt: now })
+          .where(eq(signals.id, s.id));
+        continue;
+      }
       await db.transaction(async tx => {
         const inserted = await tx
           .insert(signalOutcomes)
@@ -160,29 +198,53 @@ export async function runOutcomeTracker(deps: Deps): Promise<TrackerResult> {
         if (inserted.length) {
           await tx
             .update(signals)
-            .set({ status: o.result === 'expired' || o.result === 'not_filled' ? 'expired' : 'closed' })
+            .set({
+              status: o.result === 'tp_hit' || o.result === 'sl_hit' ? 'closed' : 'expired',
+              filledAt: o.filledAt,
+              checkedAt: now
+            })
             .where(eq(signals.id, s.id));
         }
       });
       closed.push({ signalId: s.id, pair: s.pair, ...o });
     }
     let shadowClosed = 0;
-    for (const s of shadow) {
-      const c = candles[s.pair];
+    for (const s0 of shadow) {
+      const c = candles[s0.pair];
       if (!c?.length) continue;
-      const o = decideOutcome(s, c, now);
-      if (!o) continue;
+      let s = s0;
+      if (!s0.hasOrder) {
+        // research trades from before order types: the first price after it was found sets them
+        const first = c.filter(x => x.time >= s0.createdAt).sort((a, b) => a.time.getTime() - b.time.getTime())[0];
+        if (!first) continue;
+        const orderType = orderTypeFor(s0.direction, s0.entry, s0.stopLoss, first.open);
+        s = { ...s0, validUntil: validUntilFor(orderType, s0.createdAt), hasOrder: true };
+        await db
+          .update(shadowSignals)
+          .set({ orderType, refPrice: String(first.open), validUntil: s.validUntil })
+          .where(eq(shadowSignals.id, s0.id));
+      }
+      const p = trackOutcome(s, c, now);
+      const o = p.outcome;
       await db
         .update(shadowSignals)
         .set({
-          status: 'closed',
-          result: o.result,
-          exitPrice: o.exitPrice === null ? null : String(o.exitPrice),
-          pips: o.pips === null ? null : String(o.pips),
-          closedAt: o.closedAt
+          // a rejected trade keeps its status: only its would-be result is recorded
+          ...(o
+            ? {
+                ...(s.status === 'open' ? { status: 'closed' as const } : {}),
+                result: o.result,
+                exitPrice: o.exitPrice === null ? null : String(o.exitPrice),
+                pips: o.pips === null ? null : String(o.pips),
+                closedAt: o.closedAt
+              }
+            : {}),
+          filledAt: o ? o.filledAt : p.filledAt,
+          lastPrice: p.lastPrice === null ? null : String(p.lastPrice),
+          checkedAt: now
         })
-        .where(and(eq(shadowSignals.id, s.id), eq(shadowSignals.status, 'open')));
-      shadowClosed++;
+        .where(and(eq(shadowSignals.id, s.id), isNull(shadowSignals.result)));
+      if (o) shadowClosed++;
     }
     return {
       outcome: 'done',

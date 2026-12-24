@@ -7,7 +7,7 @@ import { ThemeToggle } from '@/components/chrome';
 import { Dialog, PaymentMethod, Spinner } from '@/components/dialog';
 import { CopyLevels, ExnessButton, NextCheck, SizeCalc } from '@/components/interactive';
 import { api, startCheckout, type Billing, type Me, type PayMethod, type Signal } from '@/lib/api';
-import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, tipParts, validPhone } from '@/lib/format';
+import { ORDER_LABEL, ORDER_STATE_LABEL, PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, tipParts, validPhone } from '@/lib/format';
 import { logout, storeMe, useMe } from '@/lib/session';
 import { AutoTradeTab } from './autotrade';
 import s from './dashboard.module.css';
@@ -465,7 +465,23 @@ function BrokerCard() {
   );
 }
 
+/** The order's status, with time-based expiry applied in the browser between hourly checks. */
+function useOrder(x: Signal) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!x.order || !x.validUntil) return null;
+  const late = now >= Date.parse(x.validUntil) && (x.order.state === 'valid' || x.order.state === 'waiting');
+  return late
+    ? { state: 'invalid' as const, text: 'No longer valid: its time ran out before the entry was reached. Don’t place it.' }
+    : x.order;
+}
+
 function SignalDetail({ x, usdJpy }: { x: Signal; usdJpy?: number }) {
+  const order = useOrder(x);
+  const placeable = !order || order.state === 'valid' || order.state === 'waiting';
   const lv =
     x.pair && x.direction && x.entry !== null && x.stopLoss !== null && x.takeProfit !== null
       ? { pair: x.pair, direction: x.direction, entry: x.entry, stopLoss: x.stopLoss, takeProfit: x.takeProfit }
@@ -475,9 +491,36 @@ function SignalDetail({ x, usdJpy }: { x: Signal; usdJpy?: number }) {
       <div className={s.detailHead}>
         <span className={`dir dir-${x.direction}`}>{x.direction}</span>
         <h2>{x.pair}</h2>
-        <span className="pill pill-live">Open</span>
+        {order ? (
+          <span className={`pill ${order.state === 'valid' ? 'pill-live' : ''} ${s.orderPill}`} data-state={order.state}>
+            {ORDER_STATE_LABEL[order.state]}
+          </span>
+        ) : (
+          <span className="pill pill-live">Open</span>
+        )}
       </div>
       <p className="muted">Sent {dateTime(x.timestamp)}</p>
+      {order && x.orderType ? (
+        <div className={s.order} data-state={order.state} role="status">
+          <dl>
+            <div>
+              <dt>How to place it</dt>
+              <dd>
+                {ORDER_LABEL[x.orderType]}
+                {x.orderType === 'market' ? '' : <> at <span className="num">{price(x.pair, x.entry)}</span></>}
+              </dd>
+            </div>
+            <div>
+              <dt>Valid until</dt>
+              <dd>{dateTime(x.validUntil)}</dd>
+            </div>
+          </dl>
+          <p>
+            {order.text}
+            {x.checkedAt ? <span className={s.orderChecked}> Price checked {dateTime(x.checkedAt).split(', ').at(-1)}.</span> : null}
+          </p>
+        </div>
+      ) : null}
       <dl className={s.levels}>
         <div>
           <dt>Entry</dt>
@@ -516,7 +559,7 @@ function SignalDetail({ x, usdJpy }: { x: Signal; usdJpy?: number }) {
       {lv ? (
         <>
           <div className={s.actions}>
-            <ExnessButton label="Place it at Exness" size="md" />
+            {placeable ? <ExnessButton label="Place it at Exness" size="md" /> : null}
             <CopyLevels x={lv} />
           </div>
           <details className={s.sizer}>
@@ -548,7 +591,8 @@ function HistoryTab({ closed, loading, error, premium }: { closed: Signal[]; loa
         </p>
         <p className="muted">
           When a signal reaches its stop loss or take profit, the result and pips appear here. A signal still open after five days is
-          marked expired; one whose entry price isn&rsquo;t reached within 24 trading hours is marked not filled. {premium ? '' : 'Free accounts see the result of the signals included in their plan.'}
+          marked expired; one whose entry price isn&rsquo;t reached while it is valid is marked not filled; one that reaches its take
+          profit or stop loss before its entry is cancelled. {premium ? '' : 'Free accounts see the result of the signals included in their plan.'}
         </p>
       </div>
     );
@@ -560,7 +604,8 @@ const RESULTS = [
   ['tp_hit', 'Take profit'],
   ['sl_hit', 'Stop loss'],
   ['expired', 'Expired'],
-  ['not_filled', 'Not filled']
+  ['not_filled', 'Not filled'],
+  ['cancelled', 'Cancelled']
 ] as const;
 
 function HistoryTable({ closed }: { closed: Signal[] }) {

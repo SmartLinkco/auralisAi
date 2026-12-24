@@ -9,6 +9,7 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { signalDeliveries, signals, subscriptions, users } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { log } from '../lib/observe.js';
+import { ORDER_LABEL, validText, type OrderType } from '../signals/orders.js';
 import { normalizePhone } from '../services/sms.js';
 
 const BATCH = 100; // Kalert allows 100 requests a minute; one batch is one request
@@ -38,21 +39,29 @@ export function signalSms(
     stopLoss: string | null;
     takeProfit: string | null;
     confidence: number | null;
+    orderType?: OrderType | null;
+    validUntil?: Date | null;
   },
   appUrl?: string
 ) {
+  const entryLine =
+    !s.orderType || s.orderType === 'market'
+      ? `Entry ${fmt(s.pair, s.entry)}${s.orderType ? ' (market)' : ''}`
+      : `${ORDER_LABEL[s.orderType]} ${fmt(s.pair, s.entry)}`;
+  const valid = s.validUntil ? `Valid till ${validText(s.validUntil)}` : null;
   const levels = [
     `${s.direction} ${s.pair}`,
-    `Entry ${fmt(s.pair, s.entry)}`,
+    entryLine,
     `SL ${fmt(s.pair, s.stopLoss)}`,
     `TP ${fmt(s.pair, s.takeProfit)}`,
     ...(s.confidence === null ? [] : [`Confidence ${s.confidence}%`])
   ];
   const link = appUrl ? `https://${appUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}/dashboard` : null;
   const options = [
-    [...levels, 'Not advice. Trade at your own risk.', link],
-    [...levels, 'Not advice; own risk.', link],
-    [...levels, 'Not advice. Trade at your own risk.'],
+    [...levels, valid, 'Not advice. Trade at your own risk.', link],
+    [...levels, valid, 'Not advice; own risk.', link],
+    [...levels, valid, 'Not advice. Trade at your own risk.'],
+    [...levels, valid, 'Not advice.'],
     [...levels, 'Not advice.']
   ].map(lines => lines.filter(Boolean).join('\n'));
   return options.find(t => t.length <= 160) ?? options.at(-1)!.slice(0, 160);

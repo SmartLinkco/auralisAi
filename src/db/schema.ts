@@ -45,6 +45,24 @@ export const signalType = pgEnum('signal_type', ['signal', 'tip']);
 export const signalDirection = pgEnum('signal_direction', ['BUY', 'SELL']);
 export const signalStatus = pgEnum('signal_status', ['live', 'closed', 'expired', 'educational', 'rejected']);
 export const outcomeResult = pgEnum('outcome_result', ['tp_hit', 'sl_hit', 'expired', 'cancelled', 'not_filled']);
+export const orderType = pgEnum('order_type', ['market', 'buy_limit', 'sell_limit', 'buy_stop', 'sell_stop']);
+
+/**
+ * How a trade is to be placed and how long it stays valid (src/signals/orders.ts). Null on signals
+ * sent before order types existed: those keep the rules they were sent under.
+ */
+const orderColumns = () => ({
+  orderType: orderType('order_type'),
+  /** the price when the trade was sent, which set its order type */
+  refPrice: numeric('ref_price', { precision: 18, scale: 8 }),
+  /** after this, a trade whose entry was not reached is no longer valid to place */
+  validUntil: timestamp('valid_until', { withTimezone: true }),
+  /** when an hourly candle first traded through the entry */
+  filledAt: timestamp('filled_at', { withTimezone: true }),
+  /** close of the latest complete hourly candle, and when it was checked */
+  lastPrice: numeric('last_price', { precision: 18, scale: 8 }),
+  checkedAt: timestamp('checked_at', { withTimezone: true })
+});
 
 // ---------- accounts ----------
 
@@ -213,6 +231,7 @@ export const signals = pgTable(
     /** What the signal was based on: setup score, confluence factors, R:R, pips, model, data time */
     analysis: jsonb('analysis'),
     status: signalStatus('status').notNull(),
+    ...orderColumns(),
     createdAt: createdAt()
   },
   t => [
@@ -413,6 +432,7 @@ export const shadowSignals = pgTable(
     exitPrice: numeric('exit_price', { precision: 18, scale: 8 }),
     pips: numeric('pips', { precision: 12, scale: 1 }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    ...orderColumns(),
     createdAt: createdAt()
   },
   t => [index('shadow_signals_created_idx').on(t.createdAt), index('shadow_signals_status_idx').on(t.status)]

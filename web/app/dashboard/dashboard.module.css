@@ -1615,3 +1615,72 @@
     grid-column: 1 / 3;
   }
 }
+
+/* ---------- Order: how to place a signal and whether it is still valid ---------- */
+
+.order {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.order dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-6);
+  margin: 0;
+}
+
+.order dt {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.order dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.order p {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+.order[data-state='invalid'] {
+  background: var(--warn-bg);
+  border-color: transparent;
+}
+
+.order[data-state='invalid'] p {
+  color: var(--warn);
+}
+
+.orderChecked {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
+.orderPill[data-state='invalid'] {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.tradeType {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.tradeWhy {
+  display: block;
+  max-width: 46ch;
+  margin-top: 4px;
+  white-space: normal;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}

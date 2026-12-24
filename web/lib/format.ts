@@ -59,3 +59,19 @@ export function tipParts(text: string | null): { intro: string; points: string[]
     .filter(Boolean);
   return { intro: parts[0] ?? '', points: parts.slice(1) };
 }
+
+export const ORDER_LABEL: Record<string, string> = {
+  market: 'Market order',
+  buy_limit: 'Buy limit',
+  sell_limit: 'Sell limit',
+  buy_stop: 'Buy stop',
+  sell_stop: 'Sell stop'
+};
+
+/** Short status names for a trade not yet closed. */
+export const ORDER_STATE_LABEL: Record<string, string> = {
+  valid: 'Valid to place',
+  waiting: 'Waiting for entry',
+  filled: 'Running',
+  invalid: 'No longer valid'
+};

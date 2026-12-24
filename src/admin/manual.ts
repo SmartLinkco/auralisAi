@@ -22,6 +22,7 @@ import { signalSms, deliverSignalSms } from '../sms/deliverSms.js';
 import { RejectedSignal, validateTradeLevels } from '../signals/levels.js';
 import { isForexClosed, PAIRS } from '../signals/marketData.js';
 import { getStrategy } from '../signals/strategy.js';
+import { orderPlan } from '../signals/orders.js';
 import type { adminAuth, AdminEnv } from './auth.js';
 
 type Guards = ReturnType<typeof adminAuth>;
@@ -191,12 +192,16 @@ export function manualRoutes(deps: Deps, g: Guards) {
     if (!parsed.ok) return c.json({ ok: false, error: 'invalid_input', message: parsed.message }, 400);
     const p = await prepare(parsed.data);
     if (!p.ok) return fail(c, p);
-    const mail = signalEmail(c.get('admin').email, p.data, { dashboard: `${deps.appUrl ?? ''}/dashboard`, unsubscribe: `${deps.appUrl ?? ''}/` });
+    const plan =
+      p.data.type === 'signal' && p.check
+        ? orderPlan({ direction: p.data.direction as 'BUY' | 'SELL', entry: Number(p.data.entry), stopLoss: Number(p.data.stopLoss) }, Number(p.check.livePrice), deps.now())
+        : {};
+    const mail = signalEmail(c.get('admin').email, { ...p.data, ...plan }, { dashboard: `${deps.appUrl ?? ''}/dashboard`, unsubscribe: `${deps.appUrl ?? ''}/` });
     return c.json({
       ok: true,
       check: p.check,
       email: { subject: mail.subject, html: mail.html, text: mail.text },
-      sms: p.data.type === 'signal' ? signalSms(p.data, deps.appUrl) : null,
+      sms: p.data.type === 'signal' ? signalSms({ ...p.data, ...plan }, deps.appUrl) : null,
       audience: await audience(p.data.type),
       recentSignal: p.data.type === 'signal' ? await recentSignal() : null
     });
@@ -234,6 +239,13 @@ export function manualRoutes(deps: Deps, g: Guards) {
         insight: p.data.insight,
         generator: isSignal ? 'manual' : 'manual_tip',
         status: isSignal ? 'live' : 'educational',
+        ...(isSignal && p.check
+          ? orderPlan(
+              { direction: p.data.direction as 'BUY' | 'SELL', entry: Number(p.data.entry), stopLoss: Number(p.data.stopLoss) },
+              Number(p.check.livePrice),
+              now
+            )
+          : {}),
         createdAt: now,
         analysis: { manual: true, by: a.email, ...(p.check ?? {}) }
       })

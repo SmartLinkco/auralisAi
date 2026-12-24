@@ -17,7 +17,24 @@ import type { AuthEnv } from '../auth/routes.js';
 import { auditLog, shadowSignals, signalOutcomes, signals, subscriptions, users } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { log } from '../lib/observe.js';
+import { validateTradeLevels } from '../signals/levels.js';
+import { orderStateOf } from '../signals/orders.js';
 import { deleteAccount } from './delete.js';
+
+/** Why a research trade was stopped, in members' words (the checks' own text is written for the engine). */
+export function whyRejected(reason: string, pair: string) {
+  const pct = reason.match(/is ([\d.]+)% from the price .*limit is ([\d.]+)%/);
+  if (pct) return `Its entry was too far from the price (${pct[1]}% away; the limit is ${pct[2]}%).`;
+  const rr = reason.match(/risk:reward (1:[\d.]+) is below (1:[\d.]+)/);
+  if (rr) return `The reward was too small for the risk (${rr[1]}; the minimum is ${rr[2]}).`;
+  if (/needs (SL|TP) </.test(reason)) return 'Its stop loss or take profit was on the wrong side of the entry.';
+  if (/still open/.test(reason)) return `Another research trade on ${pair} was already running.`;
+  if (/switched off/.test(reason)) return `${pair} isn't one of the pairs we trade right now.`;
+  if (/market is closed/.test(reason)) return 'The forex market was closed.';
+  if (/No recent price/.test(reason)) return 'There was no fresh price to check it against.';
+  if (/invalid|missing/.test(reason)) return 'Its levels were incomplete.';
+  return "It didn't pass our checks.";
+}
 
 const enquirySchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -67,6 +84,7 @@ export function accountRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
         }
       }
     }
+    const now = deps.now();
     const shown = rows.filter(({ s }) => premium || s.type === 'tip' || firstOfDay.has(s.id)).slice(0, limit);
     const num = (v: string | null) => (v === null ? null : Number(v));
     return c.json({
@@ -89,7 +107,12 @@ export function accountRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
           insight: s.insight,
           status: o ? 'closed' : s.status,
           result: o?.result ?? null,
-          pips: o ? num(o.pips) : null
+          pips: o ? num(o.pips) : null,
+          orderType: s.orderType,
+          validUntil: s.validUntil,
+          checkedAt: s.checkedAt,
+          /** still valid to place? (signals sent before order types have none) */
+          order: o || s.type !== 'signal' ? null : orderStateOf(s, now)
         };
       })
     });
@@ -98,57 +121,75 @@ export function accountRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
   app.get('/research', requireSession, async c => {
     const { premium } = await currentPlan(c.get('user').id);
     if (!premium) return c.json({ ok: true, premium: false });
-    const all = await db
-      .select()
-      .from(shadowSignals)
-      .where(inArray(shadowSignals.status, ['open', 'closed']))
-      .orderBy(desc(shadowSignals.createdAt))
-      .limit(500);
+    const now = deps.now();
+    const all = await db.select().from(shadowSignals).orderBy(desc(shadowSignals.createdAt)).limit(800);
+    type Row = (typeof all)[number];
     const num = (v: string | null) => (v === null ? null : Number(v));
     /** result in units of risk: how far price went from entry to exit, over the stop distance */
-    const rOf = (t: (typeof all)[number]) => {
-      if (t.status !== 'closed' || t.exitPrice === null || t.result === 'not_filled' || t.result === 'cancelled') return null;
+    const rOf = (t: Row) => {
+      if (t.exitPrice === null || (t.result !== 'tp_hit' && t.result !== 'sl_hit' && t.result !== 'expired')) return null;
       const entry = Number(t.entry);
       const risk = Math.abs(entry - Number(t.stopLoss));
       if (!risk) return null;
       const move = (Number(t.exitPrice) - entry) * (t.direction === 'BUY' ? 1 : -1);
       return Math.round((move / risk) * 100) / 100;
     };
-    const closed = all.filter(t => t.status === 'closed');
-    const tp = closed.filter(t => t.result === 'tp_hit').length;
-    const sl = closed.filter(t => t.result === 'sl_hit').length;
-    const rs = closed.map(rOf).filter((r): r is number => r !== null);
-    const netR = Math.round(rs.reduce((a, b) => a + b, 0) * 100) / 100;
+    const statsOf = (rows: Row[]) => {
+      const done = rows.filter(t => t.result !== null);
+      const tp = done.filter(t => t.result === 'tp_hit').length;
+      const sl = done.filter(t => t.result === 'sl_hit').length;
+      const rs = done.map(rOf).filter((r): r is number => r !== null);
+      return {
+        closed: done.length,
+        takeProfit: tp,
+        stopLoss: sl,
+        otherClosed: done.length - tp - sl,
+        winRate: tp + sl ? Math.round((tp / (tp + sl)) * 100) : null,
+        netR: Math.round(rs.reduce((a, b) => a + b, 0) * 100) / 100
+      };
+    };
     // the source is internal: keep its name out of what members read
     const note = (v: string) => v.replace(/\bgrok(\s*bot)?\b/gi, 'our research').trim();
+    const view = (t: Row) => ({
+      id: t.id,
+      timestamp: t.createdAt,
+      pair: t.pair,
+      direction: t.direction,
+      entry: num(t.entry),
+      stopLoss: num(t.stopLoss),
+      takeProfit: num(t.takeProfit),
+      confidence: t.confidence,
+      note: note(t.reason),
+      orderType: t.orderType,
+      validUntil: t.validUntil,
+      order: t.result === null ? orderStateOf(t, now) : null,
+      checkedAt: t.checkedAt,
+      result: t.result,
+      pips: num(t.pips),
+      r: rOf(t),
+      closedAt: t.closedAt
+    });
+    const tracked = all.filter(t => t.status !== 'rejected');
+    const rejected = all.filter(t => t.status === 'rejected');
     return c.json({
       ok: true,
       premium: true,
-      stats: {
-        open: all.length - closed.length,
-        closed: closed.length,
-        takeProfit: tp,
-        stopLoss: sl,
-        otherClosed: closed.length - tp - sl,
-        winRate: tp + sl ? Math.round((tp / (tp + sl)) * 100) : null,
-        netR,
-        since: all.at(-1)?.createdAt ?? null
-      },
-      trades: all.slice(0, 60).map(t => ({
-        id: t.id,
-        timestamp: t.createdAt,
-        pair: t.pair,
-        direction: t.direction,
-        entry: num(t.entry),
-        stopLoss: num(t.stopLoss),
-        takeProfit: num(t.takeProfit),
-        confidence: t.confidence,
-        note: note(t.reason),
+      stats: { open: tracked.length - tracked.filter(t => t.result !== null).length, ...statsOf(tracked), since: tracked.at(-1)?.createdAt ?? null },
+      rejectedStats: { total: rejected.length, ...statsOf(rejected) },
+      trades: tracked.slice(0, 60).map(t => ({ ...view(t), status: t.status })),
+      rejected: rejected.slice(0, 60).map(t => ({
+        ...view(t),
         status: t.status,
-        result: t.result,
-        pips: num(t.pips),
-        r: rOf(t),
-        closedAt: t.closedAt
+        why: whyRejected(t.rejectReason ?? '', t.pair),
+        /** levels make a trade, so the hourly check follows it */
+        scoreable: (() => {
+          try {
+            validateTradeLevels(t, 0);
+            return true;
+          } catch {
+            return false;
+          }
+        })()
       }))
     });
   });
