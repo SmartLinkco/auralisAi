@@ -28,7 +28,9 @@ export const JOBS = [
   // Grok Bot research routine (shadow): 4 runs each weekday, at :20 so it never shares a Twelve
   // Data minute with the jobs above
   { id: 'auralis-grok-gold', cron: '17 7,11,15,19 * * 1-5', path: '/api/v2/cron/grok-gold' },
-  { id: 'auralis-grok-research', cron: '20 7,11,15,19 * * 1-5', path: '/api/v2/cron/grok' }
+  { id: 'auralis-grok-research', cron: '20 7,11,15,19 * * 1-5', path: '/api/v2/cron/grok' },
+  // Renewal reminders: hourly; the job itself only sends 08:00-20:00 GMT (no price data used)
+  { id: 'auralis-renewal-reminders', cron: '50 * * * *', path: '/api/v2/cron/reminders' }
 ] as const;
 
 export function scheduleRequest(

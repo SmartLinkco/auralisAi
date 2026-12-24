@@ -13,6 +13,7 @@ import { adminSignalRoutes } from './admin/signals.js';
 import { strategyRoutes } from './admin/strategy.js';
 import { authRoutes } from './auth/routes.js';
 import { autotradeRoutes } from './autotrade/routes.js';
+import { reminderRoutes } from './billing/reminders.js';
 import { billingRoutes } from './billing/routes.js';
 import type { Deps } from './deps.js';
 import { unsubscribeRoutes } from './emails/unsubscribe.js';
@@ -79,6 +80,7 @@ export function createApp(deps: Deps) {
   app.route('/', autotradeRoutes(deps, auth.requireSession));
   app.route('/', unsubscribeRoutes(deps));
   app.route('/', signalRoutes(deps));
+  app.route('/', reminderRoutes(deps));
   app.route('/', grokRoutes(deps));
   const admin = adminAuth(deps);
   app.route('/', admin.routes);

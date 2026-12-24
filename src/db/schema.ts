@@ -133,6 +133,30 @@ export const subscriptions = pgTable(
   ]
 );
 
+/**
+ * Renewal reminders sent (or being sent) for a subscription period. One row per subscription,
+ * kind and period end, so each reminder goes once per period; a renewal moves expires_at and
+ * starts a new set.
+ */
+export const billingReminders = pgTable(
+  'billing_reminders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    subscriptionId: uuid('subscription_id')
+      .notNull()
+      .references(() => subscriptions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** '7d' (annual only), '3d', '1d' before the end; 'ended' after it */
+    kind: text('kind').notNull(),
+    periodEnd: timestamp('period_end', { withTimezone: true }).notNull(),
+    sms: boolean('sms').notNull().default(false),
+    createdAt: createdAt()
+  },
+  t => [uniqueIndex('billing_reminders_once_uq').on(t.subscriptionId, t.kind, t.periodEnd)]
+);
+
 export const payments = pgTable(
   'payments',
   {

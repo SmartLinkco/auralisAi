@@ -281,3 +281,78 @@ export function signalEmail(to: string, s: SignalEmailData, links: { dashboard: 
     headers
   };
 }
+
+/* ---------- Renewal reminders ---------- */
+
+export interface RenewalReminderData {
+  name: string;
+  /** '7d' | '3d' | '1d' before the end, or 'ended' */
+  kind: '7d' | '3d' | '1d' | 'ended';
+  /** "today", "tomorrow" or "in 3 days" */
+  when: string;
+  /** "Fri 26 Dec at 14:00 GMT" */
+  endsAt: string;
+  billing: 'monthly' | 'annual';
+  /** why it doesn't renew: paid by mobile money, the member cancelled card renewal, or the card charge failed */
+  reason: 'mobile_money' | 'cancelled' | 'card_failed';
+  /** has auto-trading switched on (it stops with Premium) */
+  autotrade: boolean;
+}
+
+export function renewalReminderEmail(to: string, d: RenewalReminderData, link: string): Mail {
+  const hi = d.name ? `Hi ${d.name},` : 'Hi,';
+  const plan = d.billing === 'annual' ? 'GH₵2,870.40 for a year' : 'GH₵299 for 30 days';
+  const footer = 'You get this email because your Auralis Premium plan is ending.';
+  const auto = d.autotrade ? ' Auto-trading on your connected accounts stops with it.' : '';
+  const autoEnded = d.autotrade ? ' Auto-trading on your connected accounts is paused until you renew.' : '';
+
+  if (d.kind === 'ended') {
+    const failed = d.reason === 'card_failed';
+    const subject = failed ? 'We couldn’t renew your Auralis Premium' : 'Your Auralis Premium has ended';
+    const lead = failed
+      ? `Your card renewal didn’t go through, so your Premium plan ended on ${d.endsAt}.`
+      : `Your Premium plan ended on ${d.endsAt}.`;
+    const free = 'Your account is now on the Free plan: the first trade signal of each day, plus trading tips.';
+    const how = failed ? 'You can renew by mobile money or with another card.' : 'You can renew by mobile money or card.';
+    return {
+      to,
+      subject,
+      text: `${hi}\n\n${lead} ${free}${autoEnded}\n\n${how} Premium is ${plan}.\n\nRenew Premium: ${link}\n\n${footer}\n\n${RISK}`,
+      html: layout({
+        preheader: lead,
+        body:
+          h1(failed ? 'We couldn’t renew your Premium' : 'Your Premium has ended') +
+          p(`${esc(hi)} ${esc(lead)}`) +
+          p(esc(free + autoEnded)) +
+          p(`${esc(how)} Premium is ${esc(plan)}.`) +
+          button(link, 'Renew Premium'),
+        footer: esc(footer)
+      })
+    };
+  }
+
+  const subject = `Your Auralis Premium ends ${d.when}`;
+  const lead = `Your Premium plan ends ${d.when}, on ${d.endsAt}.`;
+  const why =
+    d.reason === 'cancelled'
+      ? 'You cancelled your card renewal, so it won’t renew automatically.'
+      : 'Mobile money payments don’t renew automatically.';
+  const early = 'If you extend now, the new period is added to the time you have left, so nothing is lost by paying early.';
+  return {
+    to,
+    subject,
+    text: `${hi}\n\n${lead} ${why}${auto}\n\n${early} Premium is ${plan}.\n\nExtend Premium: ${link}\n\n${footer}\n\n${RISK}`,
+    html: layout({
+      preheader: lead,
+      body:
+        h1(`Your Premium ends ${esc(d.when)}`) +
+        p(`${esc(hi)} ${esc(lead)} ${esc(why)}${esc(auto)}`) +
+        p(`${esc(early)} Premium is ${esc(plan)}.`) +
+        button(link, 'Extend Premium'),
+      footer: esc(footer)
+    })
+  };
+}
+
+/** The 1-day reminder by SMS (the sender ID already says Auralis). Under 160 characters. */
+export const renewalReminderSms = (when: string, date: string, link: string) => `Your Auralis Premium ends ${when}, ${date}. Extend it here: ${link}`;
