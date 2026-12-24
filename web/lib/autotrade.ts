@@ -33,6 +33,10 @@ export interface TradingAccount {
   balance: number | null;
   equity: number | null;
   eaVersion: string | null;
+  /** the key only works for the MT5 account above (login and server) */
+  locked: boolean;
+  /** the last other MT5 account that tried this key and was refused */
+  refused: { login: string | null; server: string | null; at: string } | null;
   lastSeenAt: string | null;
   online: boolean;
   createdAt: string;

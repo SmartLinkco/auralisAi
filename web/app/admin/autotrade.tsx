@@ -49,7 +49,7 @@ export function AutotradeView({ act, role, toast }: { act: Act; role: Role; toas
       <div className={s.head}>
         <div>
           <h1>Auto-trading</h1>
-          <p>Premium members&rsquo; MetaTrader 5 accounts. Each runs the Auralis EA, which checks for new signals every 30 seconds and places them with the member&rsquo;s own settings.</p>
+          <p>Premium members&rsquo; MetaTrader 5 accounts. Each runs the Auralis EA, which picks up new signals within a few seconds and places them with the member&rsquo;s own settings.</p>
         </div>
         <div className={s.headActions}>
           {canPause ? (

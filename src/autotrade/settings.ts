@@ -55,9 +55,16 @@ export function readSettings(stored: unknown): AutoSettings {
 export const MAX_ACCOUNTS = 3;
 /** A signal is sent to an EA only within this many minutes of being published. */
 export const MAX_SIGNAL_AGE_MIN = 30;
-/** How often the EA checks in. */
+/** How often the EA checks in (a full sync), whatever the pulse says. */
 export const POLL_SECONDS = 30;
+/**
+ * How often the EA asks /autotrade/ea/pulse whether anything changed (a new signal or outcome); a
+ * change starts a full sync at once. The pulse is cached by the CDN for 2 seconds, so a signal
+ * reaches an EA within about 2-5 seconds. 0 turns the pulse off (back to POLL_SECONDS only).
+ * Each EA makes about 1.3 million pulse requests a month at 2 seconds: raise this to cut that.
+ */
+export const FAST_SECONDS = 2;
 /** No check-in for this long: shown as offline. */
 export const OFFLINE_AFTER_MIN = 5;
 /** Latest EA version; older ones are told to update. */
-export const EA_VERSION = '1.00';
+export const EA_VERSION = '1.01';

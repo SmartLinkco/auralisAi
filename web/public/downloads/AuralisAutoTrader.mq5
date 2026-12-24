@@ -9,14 +9,17 @@
 //|  3. Paste your EA key from Dashboard > Auto-trade.               |
 //|  4. Turn on Algo Trading in the toolbar.                         |
 //|                                                                  |
-//| It checks Auralis every 30 seconds. Your settings (pairs, size,  |
-//| limits) are chosen on the website. Trades carry magic number     |
-//| InpMagic and a comment starting "AUR ".                          |
+//| New signals reach it within a few seconds (it asks Auralis       |
+//| every 2 seconds whether anything changed). Your settings (pairs, |
+//| size, limits) are chosen on the website. Trades carry magic      |
+//| number InpMagic and a comment starting "AUR ".                   |
+//| One key works on one MT5 account: the first one that uses it.    |
+//| To move to another account, make a new key on the website.       |
 //| Trading involves risk of loss. Test on a demo account first.     |
 //+------------------------------------------------------------------+
 #property copyright "Auralis AI"
 #property link      "https://auralis.thetradinghouracademy.live"
-#property version   "1.00"
+#property version   "1.01"
 
 #include <Trade\Trade.mqh>
 
@@ -25,7 +28,7 @@ input string InpServer = "https://auralis.thetradinghouracademy.live"; // Aurali
 input string InpSuffix = "";                                           // Symbol suffix, only if auto-detect fails (e.g. m)
 input long   InpMagic  = 770077;                                       // Magic number for Auralis trades
 
-#define EA_VERSION "1.00"
+#define EA_VERSION "1.01"
 
 CTrade trade;
 
@@ -34,6 +37,9 @@ bool   gTrading      = false;
 string gReason       = "";
 string gLatest       = EA_VERSION;
 int    gPoll         = 30;
+int    gFast         = 2;      // seconds between pulse checks; 0 = off
+string gPulse        = "";     // last pulse stamp seen
+bool   gLocked       = false;  // this key belongs to another MT5 account
 string gSizing       = "risk";
 double gRiskPct      = 0.5;
 double gLots         = 0.01;
@@ -56,7 +62,7 @@ int OnInit()
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(30);
    trade.SetTypeFillingBySymbol(_Symbol);
-   EventSetTimer(5);
+   EventSetTimer(1);
    Sync();
    return(INIT_SUCCEEDED);
   }
@@ -68,12 +74,47 @@ void OnDeinit(const int reason)
   }
 
 datetime gNextSync = 0;
+datetime gNextPulse = 0;
 void OnTimer()
   {
    if(TimeLocal() >= gNextSync)
       Sync();
+   else
+      if(gFast > 0 && !gLocked && TimeLocal() >= gNextPulse)
+         Pulse();
    if(gBreakeven)
       ManageBreakeven();
+  }
+
+//+------------------------------------------------------------------+
+//| Pulse: a tiny cached check; a change means sync now              |
+//+------------------------------------------------------------------+
+void Pulse()
+  {
+   gNextPulse = TimeLocal() + gFast;
+   string url = InpServer + "/api/v2/autotrade/ea/pulse";
+   char data[], result[];
+   string resultHeaders;
+   ResetLastError();
+   int status = WebRequest("GET", url, "Accept: text/plain\r\n", 3000, data, result, resultHeaders);
+   if(status != 200)
+      return; // the regular sync still runs every gPoll seconds
+   string v = CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8);
+   StringTrimLeft(v);
+   StringTrimRight(v);
+   if(StringFind(v, "t=") != 0)
+      return;
+   v = StringSubstr(v, 2);
+   if(gPulse == "")
+     {
+      gPulse = v;
+      return;
+     }
+   if(v != gPulse)
+     {
+      gPulse = v;
+      Sync();
+     }
   }
 
 void OnTick() {}
@@ -129,7 +170,7 @@ void Report(const string id, const string status, const string reason, ulong tic
       b += ",\"price\":" + Num(price, 8);
    if(hasProfit)
       b += ",\"profit\":" + Num(profit, 2);
-   b += "}";
+   b += ",\"login\":\"" + IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "\",\"server\":\"" + Esc(AccountInfoString(ACCOUNT_SERVER)) + "\"}";
    string reply;
    Http("report", b, reply);
    Print("Auralis: ", status, " ", StringSubstr(id, 0, 8), " ", reason);
@@ -164,18 +205,40 @@ void Sync()
       gTrading = false;
      }
    else
+      if(status == 409)
+        {
+         // the key is locked to another MT5 account: stop, and check again only every 5 minutes
+         gLocked = true;
+         gTrading = false;
+         gNextSync = TimeLocal() + 300;
+         gStatus = "This key is already used by MT5 account " + Field(reply, "lockedLogin") + " (" + Field(reply, "lockedServer")
+                   + "). Each account needs its own key: connect this one on the website, or make a new key there to move it here.";
+        }
+      else
       if(status == 429)
          gStatus = "Too many requests. Waiting.";
       else
          if(status == 200)
            {
             gLastOk = TimeLocal();
+            gLocked = false;
             Apply(reply);
            }
          else
             if(status > 0)
                gStatus = "Auralis answered " + IntegerToString(status) + ". Retrying.";
    Show();
+  }
+
+// value of "key=..." in a reply, or ""
+string Field(const string reply, const string key)
+  {
+   string lines[];
+   int n = StringSplit(reply, '\n', lines);
+   for(int i = 0; i < n; i++)
+      if(StringFind(lines[i], key + "=") == 0)
+         return(StringSubstr(lines[i], StringLen(key) + 1));
+   return("");
   }
 
 void Apply(const string reply)
@@ -198,6 +261,13 @@ void Apply(const string reply)
          gLatest = v;
       else if(k == "poll")
          gPoll = (int)MathMax(10, StringToInteger(v));
+      else if(k == "fast")
+         gFast = (int)MathMax(0, MathMin(60, StringToInteger(v)));
+      else if(k == "pulse")
+        {
+         if(gPulse == "")
+            gPulse = v;
+        }
       else if(k == "sizing")
          gSizing = v;
       else if(k == "riskPct")
@@ -247,6 +317,8 @@ string ReasonText(const string r)
       return("Paused by Auralis. Open trades are left as they are.");
    if(r == "switched_off")
       return("Switched off on the website (Dashboard > Auto-trade).");
+   if(r == "no_account")
+      return("Log in to your trading account in MetaTrader (File > Login to Trade Account).");
    return("Not trading: " + r);
   }
 

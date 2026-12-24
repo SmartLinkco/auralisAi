@@ -425,8 +425,20 @@ export const tradingAccounts = pgTable(
     settings: jsonb('settings').notNull(),
     // reported by the EA
     broker: text('broker'),
+    /** once boundAt is set, server and login are the MT5 account the key is locked to */
     server: text('server'),
     login: text('login'),
+    /**
+     * The key lock: set when the first MT5 account checks in with this key. From then on a terminal
+     * logged into any other login or server is refused. A new key clears it (server and login stay,
+     * so the same account picking up the new key keeps tracking its open trades). Also where trade
+     * tracking starts: now when an account takes the key, the epoch when the same account re-takes it.
+     */
+    boundAt: timestamp('bound_at', { withTimezone: true }),
+    /** the last terminal refused by the lock, shown to the member */
+    refusedLogin: text('refused_login'),
+    refusedServer: text('refused_server'),
+    refusedAt: timestamp('refused_at', { withTimezone: true }),
     accountType: text('account_type'), // 'demo' | 'real' | 'contest'
     currency: text('currency'),
     balance: numeric('balance', { precision: 18, scale: 2 }),

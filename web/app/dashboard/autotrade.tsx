@@ -155,7 +155,10 @@ export function AutoTradeTab({ premium, onUpgrade, toast }: { premium: boolean; 
                     </div>
                     <div>
                       <dt>Login</dt>
-                      <dd className="num">{a.login ?? '—'}</dd>
+                      <dd>
+                        <span className="num">{a.login ?? '—'}</span>
+                        {a.locked ? <span className={s.acctLock}> · key locked to it</span> : null}
+                      </dd>
                     </div>
                     <div>
                       <dt>Balance</dt>
@@ -170,6 +173,13 @@ export function AutoTradeTab({ premium, onUpgrade, toast }: { premium: boolean; 
                   {a.eaVersion && a.eaVersion !== d.eaVersion ? (
                     <p className={s.acctWarn}>
                       This EA is version {a.eaVersion}. <a href={EA_DOWNLOAD} download>Download version {d.eaVersion}</a>.
+                    </p>
+                  ) : null}
+                  {a.refused ? (
+                    <p className={s.acctWarn}>
+                      Another MT5 account (login <span className="num">{a.refused.login}</span>
+                      {a.refused.server ? `, ${a.refused.server}` : ''}) tried to use this key {ago(a.refused.at)} and was refused. Each
+                      account needs its own key: connect it as a separate account, or make a new key to move this one there.
                     </p>
                   ) : null}
                   {!a.lastSeenAt ? (
@@ -284,7 +294,10 @@ export function AutoTradeTab({ premium, onUpgrade, toast }: { premium: boolean; 
           </>
         }
       >
-        <p>The current key stops working straight away, so the EA stops trading until you paste the new key into it. Do this if you think someone else has your key.</p>
+        <p>
+          The current key stops working straight away, so the EA stops trading until you paste the new key into it. The new key locks to
+          whichever MT5 account uses it first. Do this if you think someone else has your key, or to move this connection to another account.
+        </p>
       </Dialog>
 
       <Dialog

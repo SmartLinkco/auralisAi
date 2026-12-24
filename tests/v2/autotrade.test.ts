@@ -46,7 +46,10 @@ async function addSignal(over: Partial<typeof schema.signals.$inferInsert> = {})
   return s!;
 }
 
-const ea = (key: string, path: 'sync' | 'report', body: unknown = {}) =>
+/** The MT5 account the test terminal is logged in to. */
+const ACCT = { login: 5012345, server: 'Exness-MT5Trial9' };
+
+const ea = (key: string, path: 'sync' | 'report', body: unknown = path === 'sync' ? { account: ACCT } : {}) =>
   t.app.request(`/api/v2/autotrade/ea/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
@@ -54,7 +57,7 @@ const ea = (key: string, path: 'sync' | 'report', body: unknown = {}) =>
   });
 
 type Sync = { ok: boolean; trading: boolean; reason: string | null; signals: Array<{ id: string; symbol: string; expiresAt: string }>; close: string[]; settings: { riskPct: number } };
-const sync = async (key: string, body: unknown = {}) => (await (await ea(key, 'sync', body)).json()) as Sync;
+const sync = async (key: string, body: unknown = { account: ACCT }) => (await (await ea(key, 'sync', body)).json()) as Sync;
 
 /** A premium member with one connected account, switched on. */
 async function connected() {
@@ -212,7 +215,7 @@ describe('the EA', () => {
 describe('admin', () => {
   it('lists accounts and executions, and can switch one off', async () => {
     const a = await connected();
-    await sync(a.key, { account: { type: 'real', balance: 500, currency: 'USD' } });
+    await sync(a.key, { account: { ...ACCT, type: 'real', balance: 500, currency: 'USD' } });
     await makeAdmin(db, 'help@auralis.test', 'support');
     const sup = await loginAdmin(t, 'help@auralis.test');
     const r = (await (await t.call('/admin/autotrade', { cookie: sup.cookie })).json()) as { totals: Record<string, number>; accounts: Array<{ email: string }> };
@@ -234,7 +237,7 @@ describe('plain-text sync for the MQL5 EA', () => {
     const res = await t.app.request('/api/v2/autotrade/ea/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'text/plain', Authorization: `Bearer ${a.key}` },
-      body: '{}'
+      body: JSON.stringify({ account: ACCT })
     });
     expect(res.headers.get('content-type')).toContain('text/plain');
     const text = await res.text();
@@ -246,9 +249,115 @@ describe('plain-text sync for the MQL5 EA', () => {
     const again = await (await t.app.request('/api/v2/autotrade/ea/sync', {
       method: 'POST',
       headers: { Accept: 'text/plain', Authorization: `Bearer ${a.key}` },
-      body: '{}'
+      body: JSON.stringify({ account: ACCT })
     })).text();
     expect(again).toContain(`work=${s1.id}|filled|`);
     expect(again).not.toContain('sig=');
+  });
+});
+
+const plainSync = (key: string, account: unknown = ACCT) =>
+  t.app.request('/api/v2/autotrade/ea/sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/plain', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ account })
+  });
+
+describe('key lock', () => {
+  const OTHER = { login: 7700001, server: 'Exness-MT5Real8' };
+
+  it('locks the key to the first MT5 account and refuses any other, telling the member', async () => {
+    const a = await connected();
+    expect((await sync(a.key)).trading).toBe(true);
+    const [row] = await db.select().from(schema.tradingAccounts);
+    expect(row!.boundAt).toBeTruthy();
+
+    const other = await ea(a.key, 'sync', { account: OTHER });
+    expect(other.status).toBe(409);
+    expect(await other.json()).toMatchObject({ ok: false, error: 'key_locked', lockedLogin: '5012345', lockedServer: 'Exness-MT5Trial9' });
+    // same login at another server is another account too
+    expect((await ea(a.key, 'sync', { account: { ...ACCT, server: 'Exness-MT5Real8' } })).status).toBe(409);
+
+    const plain = await plainSync(a.key, OTHER);
+    expect(plain.status).toBe(409);
+    expect(await plain.text()).toBe('ok=0\nerror=key_locked\nlockedLogin=5012345\nlockedServer=Exness-MT5Trial9\n');
+
+    const mine = (await (await t.call('/autotrade', { cookie: a.cookie })).json()) as { accounts: Array<{ login: string; locked: boolean; refused: { login: string; server: string } | null }> };
+    expect(mine.accounts[0]).toMatchObject({ login: '5012345', locked: true, refused: { login: '7700001', server: 'Exness-MT5Real8' } });
+
+    // the refused terminal never gets signals, and the locked one still does
+    t.advance(MIN);
+    const s1 = await addSignal();
+    expect((await ea(a.key, 'sync', { account: OTHER })).status).toBe(409);
+    expect((await sync(a.key)).signals.map(x => x.id)).toEqual([s1.id]);
+    // nor can it report
+    expect((await ea(a.key, 'report', { signalId: s1.id, status: 'failed', login: OTHER.login, server: OTHER.server })).status).toBe(409);
+    expect((await ea(a.key, 'report', { signalId: s1.id, status: 'filled', login: ACCT.login, server: ACCT.server })).status).toBe(200);
+  });
+
+  it('a terminal not logged in to an account gets nothing and does not take the key', async () => {
+    const a = await connected();
+    await addSignal();
+    expect(await sync(a.key, { account: { login: 0, server: '' } })).toMatchObject({ ok: true, trading: false, reason: 'no_account', signals: [] });
+    expect(await sync(a.key, {})).toMatchObject({ trading: false, reason: 'no_account' });
+    const [row] = await db.select().from(schema.tradingAccounts);
+    expect(row!.boundAt).toBeNull();
+    expect((await sync(a.key, { account: OTHER })).trading).toBe(true); // the first real account takes it
+  });
+
+  it('a new key unlocks; the same account keeps its open trades, another account starts afresh', async () => {
+    const a = await connected();
+    t.advance(MIN);
+    const s1 = await addSignal();
+    await sync(a.key);
+    await ea(a.key, 'report', { signalId: s1.id, status: 'filled', ticket: 1 });
+
+    // new key, same terminal: still tracks s1
+    const k2 = ((await (await t.call(`/autotrade/accounts/${a.id}/key`, { cookie: a.cookie, body: {} })).json()) as { key: string }).key;
+    const again = (await (await ea(k2, 'sync')).json()) as { working: Array<{ signalId: string }> };
+    expect(again.working.map(w => w.signalId)).toEqual([s1.id]);
+
+    // new key, moved to another account: refused nothing, and s1 (on the old account) is no longer tracked
+    const k3 = ((await (await t.call(`/autotrade/accounts/${a.id}/key`, { cookie: a.cookie, body: {} })).json()) as { key: string }).key;
+    const mine = (await (await t.call('/autotrade', { cookie: a.cookie })).json()) as { accounts: Array<{ locked: boolean; refused: unknown }> };
+    expect(mine.accounts[0]).toMatchObject({ locked: false, refused: null });
+    t.advance(MIN);
+    const moved = await ea(k3, 'sync', { account: OTHER });
+    expect(moved.status).toBe(200);
+    expect(((await moved.json()) as { working: unknown[] }).working).toEqual([]);
+    expect((await ea(k3, 'sync')).status).toBe(409); // now the old account is the stranger
+  });
+});
+
+describe('pulse', () => {
+  const pulse = async () => {
+    const r = await t.app.request('/api/v2/autotrade/ea/pulse');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=2');
+    return (await r.text()).trim();
+  };
+
+  it('needs no key, is cached briefly, and changes with each new signal or outcome', async () => {
+    const empty = await pulse();
+    expect(empty).toBe('t=0-0');
+    const s1 = await addSignal();
+    const p1 = await pulse();
+    expect(p1).not.toBe(empty);
+    t.advance(1000);
+    await addSignal({ pair: 'GBP/USD', entry: '1.27', stopLoss: '1.26', takeProfit: '1.3' });
+    const p2 = await pulse();
+    expect(p2).not.toBe(p1);
+    await addSignal({ type: 'tip', pair: null, direction: null, entry: null, stopLoss: null, takeProfit: null, confidence: null });
+    expect(await pulse()).toBe(p2); // tips aren't traded
+    await db.insert(schema.signalOutcomes).values({ signalId: s1.id, result: 'tp_hit', closedAt: t.deps.now() });
+    expect(await pulse()).not.toBe(p2);
+  });
+
+  it('sync reports the same stamp and how often to check it', async () => {
+    const a = await connected();
+    await addSignal();
+    const text = await (await plainSync(a.key)).text();
+    expect(text).toContain('fast=2\n');
+    expect(text).toContain(`pulse=${(await pulse()).slice(2)}\n`);
   });
 });
