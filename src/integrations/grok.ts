@@ -23,7 +23,7 @@ import type { Deps } from '../deps.js';
 import { getSetting, setSetting } from '../lib/settings.js';
 import { RejectedSignal, validateTradeLevels } from '../signals/levels.js';
 import { isForexClosed, PAIRS } from '../signals/marketData.js';
-import { orderPlan } from '../signals/orders.js';
+import { CHASE_R, MARKET_BAND_R, MARKET_VALID_HOURS, orderPlan, PENDING_VALID_HOURS } from '../signals/orders.js';
 import { analysePair, qualifyingDirection, scoreSetup } from '../signals/smc.js';
 import { getStrategy } from '../signals/strategy.js';
 
@@ -72,8 +72,21 @@ export interface Snapshot {
     minConfidence: number;
     signalGapHours: number;
     memberPairs: string[];
+    /** how each trade is placed and how long it stays valid (src/signals/orders.ts) */
+    orders: typeof ORDER_RULES;
   };
 }
+
+/** The order rules as the routine reads them in every snapshot. */
+export const ORDER_RULES = {
+  summary:
+    `The order type is set from where the entry sits against the price when the trade is checked: within ${MARKET_BAND_R * 100}% of the stop distance it is a market order, valid for ${MARKET_VALID_HOURS} hour (and no longer valid once price is more than ${CHASE_R * 100}% of the stop distance from the entry); otherwise a limit (price must come back to the entry) or a stop (price must break through to it), valid for ${PENDING_VALID_HOURS} hours of open market. Entry not reached in time: not filled. Take profit or stop loss reached before the entry: cancelled. Choose an entry price is likely to reach within that time.`,
+  marketBandOfStop: MARKET_BAND_R,
+  marketValidHours: MARKET_VALID_HOURS,
+  chaseOfStop: CHASE_R,
+  pendingValidMarketHours: PENDING_VALID_HOURS,
+  cancelIfTargetOrStopFirst: true
+};
 
 /** Prices and the engine's analysis for the 8 pairs. Costs one Twelve Data credit per pair. */
 export async function buildSnapshot(deps: Deps): Promise<Snapshot> {
@@ -99,7 +112,8 @@ export async function buildSnapshot(deps: Deps): Promise<Snapshot> {
       live: (await getGenerator(deps.db)).generator === 'grok',
       minConfidence: strategy.minConfidence,
       signalGapHours: strategy.signalGapHours,
-      memberPairs: strategy.pairs
+      memberPairs: strategy.pairs,
+      orders: ORDER_RULES
     }
   };
   await setSetting(deps.db, 'grok_snapshot', snap, null, now);
@@ -374,7 +388,7 @@ export async function triggerGrokBot(deps: Deps): Promise<TriggerResult> {
         body: JSON.stringify({
           task: 'auralis_fx_research',
           instructions:
-            'Research the pairs below, including gold (XAU/USD) when present (news and X posts from the last 24 hours, high-impact events in the next 24 hours), then call the Auralis tool submit_report once. Entry within rules.maxEntryDistancePct of the price, reward at least rules.minRiskReward times the risk (aim for 2 or more). Propose a trade only when news and structure agree.',
+            'Research the pairs below, including gold (XAU/USD) when present (news and X posts from the last 24 hours, high-impact events in the next 24 hours), then call the Auralis tool submit_report once. Entry within rules.maxEntryDistancePct of the price, reward at least rules.minRiskReward times the risk (aim for 2 or more). Each trade becomes a market, limit or stop order with a time limit (rules.orders): pick an entry price is likely to reach in that time, before the take profit or stop loss. Propose a trade only when news and structure agree.',
           snapshot
         }),
         signal: AbortSignal.timeout(15_000)

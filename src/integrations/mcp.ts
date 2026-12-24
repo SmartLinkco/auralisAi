@@ -31,7 +31,7 @@ const TOOLS = [
     name: 'get_market_snapshot',
     title: 'Auralis market snapshot',
     description:
-      'Live prices (latest hourly close) and the Auralis engine\'s structure reading for the 8 forex pairs and gold (XAU/USD): H4 and D1 trend, premium/discount zone, order blocks near price, recent liquidity sweep, the engine\'s setup score and direction. Also the rules a trade must meet (minimum risk:reward, maximum entry distance from the price). Use this if the webhook body had no snapshot or it is older than 20 minutes.',
+      'Live prices (latest hourly close) and the Auralis engine\'s structure reading for the 8 forex pairs and gold (XAU/USD): H4 and D1 trend, premium/discount zone, order blocks near price, recent liquidity sweep, the engine\'s setup score and direction. Also the rules a trade must meet (minimum risk:reward, maximum entry distance from the price) and how trades become orders (rules.orders: market, limit or stop, and how long each stays valid). Use this if the webhook body had no snapshot or it is older than 20 minutes.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true }
   },
@@ -39,7 +39,7 @@ const TOOLS = [
     name: 'submit_report',
     title: 'Submit research report',
     description:
-      'Deliver the research run once: per-pair analysis and any proposed trades. Trades are checked like manual signals (market open, levels on the right sides, the minimum risk:reward, entry within the allowed distance of the snapshot price, one open trade per pair) and recorded as shadow trades to be scored against real prices. When snapshot.rules.live is true, the most confident accepted trade on a member pair with confidence at least rules.minConfidence is also sent to members as a live signal (at most one per run, none within rules.signalGapHours of the last signal). The reply lists what was accepted, rejected and sent live.',
+      'Deliver the research run once: per-pair analysis and any proposed trades. Trades are checked like manual signals (market open, levels on the right sides, the minimum risk:reward, entry within the allowed distance of the snapshot price, one open trade per pair) and recorded as shadow trades to be scored against real prices. Each becomes a market, limit or stop order from where its entry sits against the price, valid for a limited time (rules.orders); not reached in time it is not filled, and it is cancelled if the take profit or stop loss comes first. When snapshot.rules.live is true, the most confident accepted trade on a member pair with confidence at least rules.minConfidence is also sent to members as a live signal (at most one per run, none within rules.signalGapHours of the last signal). The reply lists what was accepted, rejected and sent live.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

@@ -80,6 +80,8 @@ describe('connector (MCP)', () => {
     expect(snap.pairs).toHaveLength(8);
     expect(snap.pairs[0]).toMatchObject({ pair: 'EUR/USD' });
     expect(snap.rules.minRiskReward).toBe(1);
+    // the order rules travel with every snapshot, so the routine needs no settings change
+    expect((snap.rules as unknown as { orders: Record<string, unknown> }).orders).toMatchObject({ marketValidHours: 1, pendingValidMarketHours: 24, cancelIfTargetOrStopFirst: true });
     await call('get_market_snapshot');
     expect(fetched).toHaveLength(1); // cached
   });
