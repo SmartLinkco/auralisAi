@@ -3,14 +3,18 @@
  *
  *  GET  /signals?limit=20      signals the user's plan allows, newest first
  *                              (Free: tips plus the first trade signal of each UTC day)
+ *  GET  /research              Premium: research trades (shadow trades that passed the checks,
+ *                              tracked against real prices but never sent as signals) and their
+ *                              own results, kept apart from the signal record. Free: premium:false.
+ *                              Where the research comes from is not named to members.
  *  POST /me/delete             deletes the account (stops Paystack renewal first)
  *  POST /enterprise/inquiry    enterprise contact form, emailed to ENQUIRY_EMAIL
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AuthEnv } from '../auth/routes.js';
-import { auditLog, signalOutcomes, signals, subscriptions, users } from '../db/schema.js';
+import { auditLog, shadowSignals, signalOutcomes, signals, subscriptions, users } from '../db/schema.js';
 import type { Deps } from '../deps.js';
 import { log } from '../lib/observe.js';
 import { deleteAccount } from './delete.js';
@@ -88,6 +92,64 @@ export function accountRoutes(deps: Deps, requireSession: MiddlewareHandler<Auth
           pips: o ? num(o.pips) : null
         };
       })
+    });
+  });
+
+  app.get('/research', requireSession, async c => {
+    const { premium } = await currentPlan(c.get('user').id);
+    if (!premium) return c.json({ ok: true, premium: false });
+    const all = await db
+      .select()
+      .from(shadowSignals)
+      .where(inArray(shadowSignals.status, ['open', 'closed']))
+      .orderBy(desc(shadowSignals.createdAt))
+      .limit(500);
+    const num = (v: string | null) => (v === null ? null : Number(v));
+    /** result in units of risk: how far price went from entry to exit, over the stop distance */
+    const rOf = (t: (typeof all)[number]) => {
+      if (t.status !== 'closed' || t.exitPrice === null || t.result === 'not_filled' || t.result === 'cancelled') return null;
+      const entry = Number(t.entry);
+      const risk = Math.abs(entry - Number(t.stopLoss));
+      if (!risk) return null;
+      const move = (Number(t.exitPrice) - entry) * (t.direction === 'BUY' ? 1 : -1);
+      return Math.round((move / risk) * 100) / 100;
+    };
+    const closed = all.filter(t => t.status === 'closed');
+    const tp = closed.filter(t => t.result === 'tp_hit').length;
+    const sl = closed.filter(t => t.result === 'sl_hit').length;
+    const rs = closed.map(rOf).filter((r): r is number => r !== null);
+    const netR = Math.round(rs.reduce((a, b) => a + b, 0) * 100) / 100;
+    // the source is internal: keep its name out of what members read
+    const note = (v: string) => v.replace(/\bgrok(\s*bot)?\b/gi, 'our research').trim();
+    return c.json({
+      ok: true,
+      premium: true,
+      stats: {
+        open: all.length - closed.length,
+        closed: closed.length,
+        takeProfit: tp,
+        stopLoss: sl,
+        otherClosed: closed.length - tp - sl,
+        winRate: tp + sl ? Math.round((tp / (tp + sl)) * 100) : null,
+        netR,
+        since: all.at(-1)?.createdAt ?? null
+      },
+      trades: all.slice(0, 60).map(t => ({
+        id: t.id,
+        timestamp: t.createdAt,
+        pair: t.pair,
+        direction: t.direction,
+        entry: num(t.entry),
+        stopLoss: num(t.stopLoss),
+        takeProfit: num(t.takeProfit),
+        confidence: t.confidence,
+        note: note(t.reason),
+        status: t.status,
+        result: t.result,
+        pips: num(t.pips),
+        r: rOf(t),
+        closedAt: t.closedAt
+      }))
     });
   });
 

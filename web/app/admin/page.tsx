@@ -31,9 +31,27 @@ import { OUTCOME_TEXT, SignalsView } from './signals';
 type Section = 'overview' | 'members' | 'signals' | 'publish' | 'strategy' | 'record' | 'grok' | 'autotrade' | 'team';
 type Toast = { id: number; text: string; kind: 'info' | 'error' };
 
+/** Menu order, by group: Monitor, then Signals, then People. */
+const SECTIONS: Section[] = ['overview', 'record', 'signals', 'publish', 'strategy', 'grok', 'autotrade', 'members', 'team'];
+
 export default function AdminPage() {
   const [me, setMe] = useState<AdminMe | null>(null);
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSectionState] = useState<Section>('overview');
+  // The section lives in the address (#members), so refresh, links and Back keep the admin's place.
+  useEffect(() => {
+    const read = () => {
+      const h = window.location.hash.slice(1) as Section;
+      setSectionState(SECTIONS.includes(h) ? h : 'overview');
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const setSection = useCallback((next: Section) => {
+    setSectionState(next);
+    const url = next === 'overview' ? window.location.pathname : `#${next}`;
+    if (`#${next}` !== window.location.hash) history.pushState(null, '', url);
+  }, []);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
     if (!menu) return;
@@ -96,8 +114,9 @@ export default function AdminPage() {
     { id: 'autotrade', label: 'Auto-trading', icon: <Zap size={18} aria-hidden />, roles: ['owner', 'support', 'analyst', 'viewer'], group: 'Signals' },
     { id: 'team', label: 'Team', icon: <UserCog size={18} aria-hidden />, roles: ['owner'], group: 'People' }
   ];
-  const ORDER: Section[] = ['overview', 'record', 'signals', 'publish', 'strategy', 'grok', 'members', 'team'];
-  const visible = nav.filter(n => n.roles.includes(role)).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const visible = nav.filter(n => n.roles.includes(role)).sort((a, b) => SECTIONS.indexOf(a.id) - SECTIONS.indexOf(b.id));
+  // a linked section this role can't open falls back to the overview
+  const current: Section = visible.some(n => n.id === section) ? section : 'overview';
   const groups = [...new Set(visible.map(n => n.group))].map(name => ({ name, items: visible.filter(n => n.group === name) }));
 
   return (
@@ -116,7 +135,7 @@ export default function AdminPage() {
           aria-controls="admin-menu"
           onClick={() => setMenu(!menu)}
         >
-          {visible.find(n => n.id === section)?.label ?? 'Menu'}
+          {visible.find(n => n.id === current)?.label ?? 'Menu'}
           <ChevronDown size={16} aria-hidden />
         </button>
         <div id="admin-menu" className={s.menuPanel}>
@@ -130,7 +149,7 @@ export default function AdminPage() {
                 <button
                   key={n.id}
                   type="button"
-                  aria-current={section === n.id ? 'page' : undefined}
+                  aria-current={current === n.id ? 'page' : undefined}
                   onClick={() => {
                     setSection(n.id);
                     setMenu(false);
@@ -164,15 +183,15 @@ export default function AdminPage() {
       {menu ? <div className={s.scrim} aria-hidden onClick={() => setMenu(false)} /> : null}
 
       <main id="main" className={s.main}>
-        {section === 'overview' ? <OverviewView role={role} act={act} /> : null}
-        {section === 'members' ? <MembersView act={act} role={role} toast={toast} /> : null}
-        {section === 'signals' ? <SignalsView act={act} role={role} toast={toast} /> : null}
-        {section === 'strategy' ? <StrategyView act={act} role={role} toast={toast} /> : null}
-        {section === 'record' ? <TrackRecordView act={act} /> : null}
-        {section === 'grok' ? <GrokView act={act} role={role} /> : null}
-        {section === 'autotrade' ? <AutotradeView act={act} role={role} toast={toast} /> : null}
-        {section === 'publish' && (role === 'owner' || role === 'analyst') ? <PublishView act={act} toast={toast} /> : null}
-        {section === 'team' && role === 'owner' ? <TeamView me={me} act={act} toast={toast} /> : null}
+        {current === 'overview' ? <OverviewView role={role} act={act} /> : null}
+        {current === 'members' ? <MembersView act={act} role={role} toast={toast} /> : null}
+        {current === 'signals' ? <SignalsView act={act} role={role} toast={toast} /> : null}
+        {current === 'strategy' ? <StrategyView act={act} role={role} toast={toast} /> : null}
+        {current === 'record' ? <TrackRecordView act={act} /> : null}
+        {current === 'grok' ? <GrokView act={act} role={role} /> : null}
+        {current === 'autotrade' ? <AutotradeView act={act} role={role} toast={toast} /> : null}
+        {current === 'publish' && (role === 'owner' || role === 'analyst') ? <PublishView act={act} toast={toast} /> : null}
+        {current === 'team' && role === 'owner' ? <TeamView me={me} act={act} toast={toast} /> : null}
       </main>
 
       <StepUpDialog

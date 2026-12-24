@@ -103,6 +103,29 @@ export function GrokView({ act, role }: { act: Act; role: Role }) {
     { done: d.setup.schedule, label: 'Schedule', hint: 'Weekdays 07:20, 11:20, 15:20, 19:20 UTC' }
   ];
 
+  const setupBlock = (
+    <>
+          <ul className={s.status} aria-label="Setup">
+            {steps.map(x => (
+              <li key={x.label} data-tone={x.done ? 'ok' : 'bad'}>
+                <span className={s.statusLabel}>{x.label}</span>
+                <strong>{x.done ? 'Done' : 'Not set'}</strong>
+                <small>{x.hint}</small>
+              </li>
+            ))}
+            <li data-tone="info">
+              <span className={s.statusLabel}>Sends signals to members</span>
+              <strong>{d.live ? 'Yes: Grok is live' : 'No: shadow only'}</strong>
+              <small>Switch the generator in Strategy</small>
+            </li>
+          </ul>
+          <p className={s.endpoint}>
+            Connector URL for the Bot: <code className={s.mono}>{d.setup.endpoint}</code>
+          </p>
+    </>
+  );
+  const allDone = steps.every(x => x.done);
+
   return (
     <>
       <div className={s.head}>
@@ -128,23 +151,16 @@ export function GrokView({ act, role }: { act: Act; role: Role }) {
         {status}
       </p>
 
-      <ul className={s.status} aria-label="Setup">
-        {steps.map(x => (
-          <li key={x.label} data-tone={x.done ? 'ok' : 'bad'}>
-            <span className={s.statusLabel}>{x.label}</span>
-            <strong>{x.done ? 'Done' : 'Not set'}</strong>
-            <small>{x.hint}</small>
-          </li>
-        ))}
-        <li data-tone="info">
-          <span className={s.statusLabel}>Sends signals to members</span>
-          <strong>{d.live ? 'Yes: Grok is live' : 'No: shadow only'}</strong>
-          <small>Switch the generator in Strategy</small>
-        </li>
-      </ul>
-      <p className={s.endpoint}>
-        Connector URL for the Bot: <code className={s.mono}>{d.setup.endpoint}</code>
-      </p>
+      {allDone ? (
+        <details className={s.setupDone}>
+          <summary>
+            <span className={s.dotOk} aria-hidden /> Setup complete · {d.live ? 'Grok is live: it sends signals to members' : 'Shadow only: members receive none'}
+          </summary>
+          {setupBlock}
+        </details>
+      ) : (
+        setupBlock
+      )}
 
       <dl className={s.figures}>
         <div className={s.figure}>

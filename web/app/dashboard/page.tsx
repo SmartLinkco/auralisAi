@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Calculator, Check, ChevronLeft, ChevronRight, History, LayoutGrid, LogOut, Settings, Lightbulb, X, Zap } from 'lucide-react';
+import { ArrowRight, Calculator, Check, ChevronLeft, ChevronRight, FlaskConical, History, LayoutGrid, LogOut, Settings, Lightbulb, X, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle } from '@/components/chrome';
@@ -11,13 +11,35 @@ import { PRICE, RESULT_LABEL, ago, date, dateTime, ghs, price, tipParts, validPh
 import { logout, storeMe, useMe } from '@/lib/session';
 import { AutoTradeTab } from './autotrade';
 import s from './dashboard.module.css';
+import { ResearchTab } from './research';
 
-type Tab = 'signals' | 'history' | 'auto' | 'settings';
+type Tab = 'signals' | 'history' | 'research' | 'auto' | 'settings';
 type Toast = { id: number; text: string; kind: 'info' | 'error' };
+
+const TABS: Tab[] = ['signals', 'history', 'research', 'auto', 'settings'];
+/** The tab named in the address (#history), so refresh, links and Back keep the member's place. */
+const tabFromHash = (): Tab => {
+  const h = typeof window === 'undefined' ? '' : window.location.hash.slice(1);
+  return (TABS as string[]).includes(h) ? (h as Tab) : 'signals';
+};
+
+const DAY_MS = 864e5;
 
 export default function DashboardPage() {
   const { me, state, refresh, setMe } = useMe();
-  const [tab, setTab] = useState<Tab>('signals');
+  const [tab, setTabState] = useState<Tab>('signals');
+  useEffect(() => {
+    setTabState(tabFromHash());
+    const sync = () => setTabState(tabFromHash());
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  const setTab = useCallback((t: Tab) => {
+    setTabState(t);
+    const next = t === 'signals' ? window.location.pathname + window.location.search : `#${t}`;
+    if (next !== window.location.hash) history.pushState(null, '', next);
+    window.scrollTo({ top: 0 });
+  }, []);
   const [signals, setSignals] = useState<Signal[] | null>(null);
   const [signalsError, setSignalsError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -87,10 +109,10 @@ export default function DashboardPage() {
     if (up === 'monthly' || up === 'annual') {
       setUpgradeBilling(up);
       setUpgradeOpen(true);
-      history.replaceState(null, '', '/dashboard');
+      history.replaceState(null, '', '/dashboard' + window.location.hash);
     }
     if (p.get('payment') === 'processing') {
-      history.replaceState(null, '', '/dashboard');
+      history.replaceState(null, '', '/dashboard' + window.location.hash);
       void waitForPayment(me);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,10 +155,15 @@ export default function DashboardPage() {
   const sub = me.subscription;
   const nonRenewingPremium = premium && sub && !sub.renews;
   const first = me.user.name.split(' ')[0] || 'there';
+  // Premium that won't renew by itself, ending within 3 days: say so above every tab.
+  const leftMs = nonRenewingPremium && sub?.expiresAt ? new Date(sub.expiresAt).getTime() - Date.now() : null;
+  const endingSoon = leftMs !== null && leftMs > 0 && leftMs <= 3 * DAY_MS;
+  const endsWhen = leftMs === null ? '' : leftMs < DAY_MS ? 'within a day' : `in ${Math.ceil(leftMs / DAY_MS)} days`;
 
   const NAV: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
     { id: 'signals', label: 'Signals', icon: <LayoutGrid size={17} aria-hidden /> },
     { id: 'history', label: 'History', icon: <History size={17} aria-hidden /> },
+    { id: 'research', label: 'Research', icon: <FlaskConical size={17} aria-hidden /> },
     { id: 'auto', label: 'Auto-trade', icon: <Zap size={17} aria-hidden /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={17} aria-hidden /> }
   ];
@@ -183,7 +210,7 @@ export default function DashboardPage() {
       <main id="main" className={s.main}>
         <header className={s.head}>
           <div>
-            <h1>{tab === 'signals' ? `Hello, ${first}` : tab === 'history' ? 'History' : tab === 'auto' ? 'Auto-trade' : 'Settings'}</h1>
+            <h1>{tab === 'signals' ? `Hello, ${first}` : NAV.find(n => n.id === tab)!.label}</h1>
             <p className="muted">
               {tab === 'signals'
                 ? premium
@@ -191,13 +218,27 @@ export default function DashboardPage() {
                   : 'Your free plan includes the first signal of each day (UTC).'
                 : tab === 'history'
                   ? 'Closed signals, with results recorded from real prices.'
-                  : tab === 'auto'
-                    ? 'Signals placed on your MetaTrader 5 account, with your size and limits.'
-                  : 'Your account, notifications and plan.'}
+                  : tab === 'research'
+                    ? 'Setups our analysis tracks against real prices, without sending them as signals.'
+                    : tab === 'auto'
+                      ? 'Signals placed on your MetaTrader 5 account, with your size and limits.'
+                      : 'Your account, notifications and plan.'}
             </p>
             {tab === 'signals' ? <NextCheck className={s.nextCheck} /> : null}
           </div>
         </header>
+
+        {endingSoon ? (
+          <div className={s.renewal} role="status">
+            <p>
+              Your Premium ends {endsWhen}, on {date(sub!.expiresAt)}, and won&rsquo;t renew by itself. Extend now and the new period is
+              added to the time you have left.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={() => setUpgradeOpen(true)}>
+              Extend Premium
+            </button>
+          </div>
+        ) : null}
 
         {confirming ? (
           <div className={s.notice} role="status">
@@ -219,6 +260,7 @@ export default function DashboardPage() {
             usdJpy={usdJpy}
           />
         ) : null}
+        {tab === 'research' ? <ResearchTab premium={premium} onUpgrade={() => setUpgradeOpen(true)} /> : null}
         {tab === 'auto' ? <AutoTradeTab premium={premium} onUpgrade={() => setUpgradeOpen(true)} toast={toast} /> : null}
         {tab === 'history' ? <HistoryTab closed={closed} loading={signals === null && !signalsError} error={signalsError} premium={premium} /> : null}
         {tab === 'settings' ? (
@@ -282,7 +324,6 @@ function SignalsTab(p: {
   if (p.error) return <ErrorState text={p.error} onRetry={p.onRetry} />;
   return (
     <div className={s.signalsGrid}>
-      <BrokerCard />
       <section className={s.panel} aria-labelledby="open-h">
         <div className={s.panelHead}>
           <h2 id="open-h">Open signals</h2>
@@ -326,6 +367,8 @@ function SignalsTab(p: {
         {p.current ? <SignalDetail key={p.current.id} x={p.current} usdJpy={p.usdJpy} /> : <div className={s.empty}><p className="muted">Select a signal to see its levels.</p></div>}
       </section>
 
+      {/* after the signal: what a member needs first is the trade, then where to place it */}
+      <BrokerCard />
       {p.tips.length ? <TipsPanel tips={p.tips} /> : null}
     </div>
   );

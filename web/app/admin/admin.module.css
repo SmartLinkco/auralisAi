@@ -1856,3 +1856,59 @@
 .stack td[data-label='Phone'] {
   white-space: nowrap;
 }
+
+/* Grok research: once everything is set up, the setup tiles fold into one line */
+.setupDone {
+  margin-bottom: var(--s-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.setupDone > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s-3) var(--s-4);
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.setupDone > summary::-webkit-details-marker {
+  display: none;
+}
+
+.setupDone > summary::after {
+  content: 'Show setup';
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--link);
+}
+
+.setupDone[open] > summary::after {
+  content: 'Hide setup';
+}
+
+.setupDone > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--r-md);
+}
+
+.setupDone[open] {
+  padding-bottom: var(--s-2);
+}
+
+.setupDone[open] > :not(summary) {
+  margin-inline: var(--s-4);
+}
+
+.dotOk {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--buy);
+  flex: none;
+}
