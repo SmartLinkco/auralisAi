@@ -10,7 +10,7 @@
 //|  4. Turn on Algo Trading in the toolbar.                         |
 //|                                                                  |
 //| New signals reach it within a few seconds (it asks Auralis       |
-//| every 2 seconds whether anything changed). Your settings (pairs, |
+//| every 5 seconds whether anything changed). Your settings (pairs, |
 //| size, limits) are chosen on the website. Trades carry magic      |
 //| number InpMagic and a comment starting "AUR ".                   |
 //| One key works on one MT5 account: the first one that uses it.    |
@@ -37,7 +37,7 @@ bool   gTrading      = false;
 string gReason       = "";
 string gLatest       = EA_VERSION;
 int    gPoll         = 30;
-int    gFast         = 2;      // seconds between pulse checks; 0 = off
+int    gFast         = 5;      // seconds between pulse checks; 0 = off
 string gPulse        = "";     // last pulse stamp seen
 bool   gLocked       = false;  // this key belongs to another MT5 account
 string gSizing       = "risk";

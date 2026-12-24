@@ -60,10 +60,10 @@ export const POLL_SECONDS = 30;
 /**
  * How often the EA asks /autotrade/ea/pulse whether anything changed (a new signal or outcome); a
  * change starts a full sync at once. The pulse is cached by the CDN for 2 seconds, so a signal
- * reaches an EA within about 2-5 seconds. 0 turns the pulse off (back to POLL_SECONDS only).
- * Each EA makes about 1.3 million pulse requests a month at 2 seconds: raise this to cut that.
+ * reaches an EA within about 5-8 seconds. 0 turns the pulse off (back to POLL_SECONDS only).
+ * Each EA makes about 520,000 pulse requests a month at 5 seconds (Vercel edge requests).
  */
-export const FAST_SECONDS = 2;
+export const FAST_SECONDS = 5;
 /** No check-in for this long: shown as offline. */
 export const OFFLINE_AFTER_MIN = 5;
 /** Latest EA version; older ones are told to update. */

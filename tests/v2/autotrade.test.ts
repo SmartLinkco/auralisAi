@@ -357,7 +357,7 @@ describe('pulse', () => {
     const a = await connected();
     await addSignal();
     const text = await (await plainSync(a.key)).text();
-    expect(text).toContain('fast=2\n');
+    expect(text).toContain('fast=5\n');
     expect(text).toContain(`pulse=${(await pulse()).slice(2)}\n`);
   });
 });
